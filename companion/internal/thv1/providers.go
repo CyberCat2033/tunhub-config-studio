@@ -187,3 +187,16 @@ func providerResources(ctx context.Context, yaml []byte, cache string, fetch boo
 func (p provider) cacheKey() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(p.url)))
 }
+
+func evictProviderCache(yaml []byte, cache string) {
+	dir, err := localfs.PrivateDir(cache)
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	for _, p := range parseProviders(string(yaml)) {
+		key := p.cacheKey()
+		_ = dir.Remove(key + ".bin")
+		_ = dir.Remove(key + ".json")
+	}
+}

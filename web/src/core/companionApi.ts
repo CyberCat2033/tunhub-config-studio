@@ -23,7 +23,7 @@ async function request<T>(path: string, payload?: object): Promise<T> {
   if (payload) headers.set('Content-Type', 'application/json')
   const response = await fetch('/api/' + path, {
     method: payload ? 'POST' : 'GET', headers, body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(payload ? 60000 : 900), redirect: 'error', referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(payload ? 60000 : 900), redirect: 'error', referrerPolicy: 'same-origin',
   })
   if (!response.ok) throw new Error('Companion request failed (' + response.status + ')')
   return response.status === 204 ? undefined as T : response.json()
@@ -43,3 +43,5 @@ export const saveToTunHubTemplates = (name: string, yaml: string) =>
   request<void>('templates/save', { name, yaml })
 export const applyTunHubSession = (yaml: string, summary: string) =>
   request<void>('session/apply', { yaml, summary })
+export const pingCompanion = () =>
+  request<void>('ping').catch(() => undefined)

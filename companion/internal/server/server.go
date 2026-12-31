@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tunhub-config-studio/companion"
@@ -28,6 +29,7 @@ type Config struct {
 	Listen                string
 	Session               *session.Session
 	MihomoBin, ConcordBin string
+	IdleTimeout           time.Duration
 }
 
 type Server struct {
@@ -35,6 +37,7 @@ type Server struct {
 	listener      net.Listener
 	origin, token string
 	applied       chan struct{}
+	lastActivity  atomic.Int64
 	writes        sync.Mutex
 }
 
@@ -52,16 +55,23 @@ func Listen(cfg Config) (*Server, error) {
 	}
 	var secret [32]byte
 	rand.Read(secret[:])
-	return &Server{
+	s := &Server{
 		cfg:      cfg,
 		listener: ln,
 		origin:   "http://" + ln.Addr().String(),
 		token:    hex.EncodeToString(secret[:]),
 		applied:  make(chan struct{}),
-	}, nil
+	}
+	s.lastActivity.Store(time.Now().UnixNano())
+	return s, nil
 }
 
-func (s *Server) URL() string { return s.origin + "/?token=" + s.token }
+func (s *Server) URL() string {
+	if s.cfg.Session != nil {
+		return s.origin + "/?session=1&token=" + s.token
+	}
+	return s.origin + "/?token=" + s.token
+}
 
 func (s *Server) Serve(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
@@ -75,11 +85,30 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(s.listener) }()
+	idle := make(chan struct{})
+	if s.cfg.IdleTimeout > 0 {
+		go func() {
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					if time.Since(time.Unix(0, s.lastActivity.Load())) >= s.cfg.IdleTimeout {
+						close(idle)
+						return
+					}
+				}
+			}
+		}()
+	}
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
 	case <-s.applied:
+	case <-idle:
 	}
 	cancel()
 	// Wait for the 204 to reach the caller before main exits.
@@ -99,6 +128,9 @@ func (s *Server) handler() http.Handler {
 			Session   *session.Session `json:"session,omitempty"`
 		}{true, s.cfg.Session})
 	})
+	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("POST /api/validate", s.validate)
 	mux.HandleFunc("POST /api/templates/save", s.save)
 	mux.HandleFunc("POST /api/session/apply", s.apply)
@@ -108,10 +140,11 @@ func (s *Server) handler() http.Handler {
 	mux.Handle("GET /assets/", files)
 	expected := []byte("Bearer " + s.token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.lastActivity.Store(time.Now().UnixNano())
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			if len(r.Header.Values("Authorization")) != 1 || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), expected) != 1 {

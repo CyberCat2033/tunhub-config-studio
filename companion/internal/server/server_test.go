@@ -66,7 +66,7 @@ func request(t *testing.T, s *Server, path, body, auth, origin string, want int)
 	if err != nil || resp.StatusCode != want {
 		t.Fatalf("%s: %d %q %v", path, resp.StatusCode, data, err)
 	}
-	for k, v := range map[string]string{"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"} {
+	for k, v := range map[string]string{"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY"} {
 		if resp.Header.Get(k) != v {
 			t.Errorf("missing header %s", k)
 		}

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchCompanionMeta, type CompanionMeta } from '@/core/companionApi'
+import { fetchCompanionMeta, pingCompanion, type CompanionMeta } from '@/core/companionApi'
 import { builtInPacks, validateExtensionPack, applyExtensionPack, type EnabledPack, type ExtensionPack } from '@/core/extensionPacks'
 import { projectLanes } from '@/core/lanes'
 import { lintYaml } from '@/core/linter'
@@ -34,9 +34,14 @@ function persist(key: string, value: unknown) {
   window.localStorage.setItem('tunhub.' + key, JSON.stringify(value))
 }
 
-function isSessionLaunch() {
+function hasCompanionToken() {
   const params = new URLSearchParams(location.search)
   return params.has('token') || params.has('tunhub-session')
+}
+
+function isSessionLaunch() {
+  const params = new URLSearchParams(location.search)
+  return params.get('session') === '1' || params.has('tunhub-session')
 }
 
 function initialProject(): Project {
@@ -167,8 +172,13 @@ function useSession() {
     setMeta(result)
   }
   useEffect(() => {
-    if (isSessionLaunch()) void connect()
+    if (hasCompanionToken()) void connect()
   }, [])
+  useEffect(() => {
+    if (!meta.connected || meta.session?.active) return
+    const timer = window.setInterval(() => { void pingCompanion() }, 25000)
+    return () => window.clearInterval(timer)
+  }, [meta.connected, meta.session?.active])
 
   function chooseRegion(value: Region | RegionId) {
     change('Region updated', () => ({

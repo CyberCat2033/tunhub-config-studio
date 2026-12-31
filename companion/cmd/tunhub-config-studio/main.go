@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"tunhub-config-studio/companion/internal/localfs"
 	"tunhub-config-studio/companion/internal/server"
@@ -31,7 +32,7 @@ func run() error {
 	app := flag.Bool("app", false, "open in Chromium app mode when available")
 	flag.StringVar(&cfg.MihomoBin, "mihomo-bin", "", "Mihomo validator path")
 	flag.StringVar(&cfg.ConcordBin, "concord-bin", "", "Concord validator path")
-	flag.StringVar(&cfg.Listen, "listen", "127.0.0.1:0", "loopback listen address")
+	flag.StringVar(&cfg.Listen, "listen", "", "loopback listen address (default 127.0.0.1:41937 standalone, 127.0.0.1:0 session)")
 	flag.Parse()
 	if *install {
 		if *dir != "" {
@@ -69,7 +70,28 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	studio, err := server.Listen(cfg)
+	var studio *server.Server
+	var err error
+	if cfg.Session != nil {
+		if cfg.Listen == "" {
+			cfg.Listen = "127.0.0.1:0"
+		}
+		studio, err = server.Listen(cfg)
+	} else {
+		if !*noOpen {
+			cfg.IdleTimeout = 2 * time.Minute
+		}
+		if cfg.Listen == "" {
+			cfg.Listen = "127.0.0.1:41937"
+			studio, err = server.Listen(cfg)
+			if err != nil {
+				cfg.Listen = "127.0.0.1:0"
+				studio, err = server.Listen(cfg)
+			}
+		} else {
+			studio, err = server.Listen(cfg)
+		}
+	}
 	if err != nil {
 		return err
 	}

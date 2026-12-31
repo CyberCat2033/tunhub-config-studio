@@ -132,6 +132,9 @@ func Validate(ctx context.Context, core string, yamlBytes []byte, opts Options) 
 		resources := providerResources(ctx, yamlBytes, cache, opts.FetchProviders, client)
 		if len(resources) > 0 && ctx.Err() == nil {
 			result = run(ctx, bin, core, yamlBytes, resources)
+			if result.Code == "provider_rejected" {
+				evictProviderCache(yamlBytes, cache)
+			}
 		}
 	}
 	return result

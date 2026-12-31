@@ -53,13 +53,14 @@ function Packet({ trace, index }: { trace: Trace; index: number }) {
   }, [trace, id, index, reduced])
   const color = 'var(--' + colors[id] + ')'
   const host = trace.probe.host
-  const label = host.length > 23 ? host.slice(0, 22) + '…' : host
-  const width = Math.max(54, label.length * 6.8 + 14)
+  const label = host.length > 18 ? host.slice(0, 17) + '…' : host
+  const width = Math.max(54, label.length * 6.5 + 14)
   return <g ref={ref} opacity="0" pointerEvents="none">
     <title>{trace.probe.normalized}</title>
-    <circle r="13" fill={color} opacity=".28" /><circle r="6" fill={color} />
-    <rect x={-width / 2} y="-30" width={width} height="21" rx="10" stroke={color} fill="var(--s0)" />
-    <text className="scode" y="-16" textAnchor="middle">{label}</text>
+    <circle r="12" fill={color} opacity=".26" /><circle r="5.5" fill={color} />
+    <line y1="-7" y2="-26" stroke={color} strokeWidth="1.2" opacity=".7" />
+    <rect x={-width / 2} y="-46" width={width} height="20" rx="10" stroke={color} fill="var(--s0)" />
+    <text className="scode" y="-33" textAnchor="middle">{label}</text>
   </g>
 }
 
