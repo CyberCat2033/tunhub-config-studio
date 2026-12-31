@@ -1,0 +1,11 @@
+name: tunhub_compiler_bridge
+publish_to: none
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+dependencies:
+  tunhub_domain:
+    path: ../vendor/tunhub_domain
+  tunhub_profile_compiler:
+    path: ../vendor/tunhub_profile_compiler
+dev_dependencies:
+  test: ^1.29.0

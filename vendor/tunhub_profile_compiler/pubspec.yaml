@@ -1,0 +1,12 @@
+name: tunhub_profile_compiler
+publish_to: none
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+dependencies:
+  tunhub_domain:
+    path: ../tunhub_domain
+  crypto: 3.0.7
+  yaml: ^3.1.4
+  yaml_edit: ^2.2.4
+dev_dependencies:
+  test: ^1.29.0

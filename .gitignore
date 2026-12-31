@@ -1,0 +1,13 @@
+node_modules/
+web/dist/
+web/public/tunhub-compiler.js
+web/public/tunhub-compiler.js.deps
+web/public/tunhub-compiler.js.map
+companion/embeddist/
+bin/
+.dart_tool/
+**/.dart_tool/
+**/*.log
+.DS_Store
+vendor/*/build/
+*.tsbuildinfo
