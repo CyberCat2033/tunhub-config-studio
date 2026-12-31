@@ -53,7 +53,11 @@ export function parseYaml(source: string) {
   const lines = new LineCounter()
   // Check uniqueness with a Set above instead of a quadratic scan per map.
   const doc = parseDocument(source, { keepSourceTokens: true, lineCounter: lines, uniqueKeys: false, prettyErrors: false })
-  if (doc.errors.length) throw new Error(doc.errors[0].code === 'MULTIPLE_DOCS' ? 'multiple_yaml_documents' : 'invalid_yaml')
+  if (doc.errors.length) {
+    const error = doc.errors[0]
+    throw new Error(error.code === 'MULTIPLE_DOCS' ? 'multiple_yaml_documents' : 'invalid_yaml',
+      { cause: lines.linePos(error.pos[0]).line })
+  }
   validate(doc.contents)
   const data: Mapping = doc.toJS({ maxAliasCount: 0 })
   const groups = Array.isArray(data['proxy-groups']) ? data['proxy-groups'].map(mapping) : []
@@ -288,20 +292,25 @@ function ruleSpan(yaml: ParsedYaml, seq: YAMLSeq.Parsed, index: number) {
 }
 
 export function insertRule(input: Input, index: number, raw: string): string {
+  return insertRules(input, index, [raw])
+}
+
+export function insertRules(input: Input, index: number, items: readonly string[]): string {
   const yaml = parsed(input)
   const { source } = yaml
-  if (yaml.data.rules == null && index === 0) return setYamlValue(yaml, ['rules'], [raw])
+  if (!items.length) return source
+  if (yaml.data.rules == null && index === 0) return setYamlValue(yaml, ['rules'], items)
   const seq = ruleSequence(yaml)
   if (!Number.isInteger(index) || index < 0 || index > seq.items.length) throw new RangeError('unknown_rule')
   if (seq.flow) {
     const next = seq.items[index]
     const pos = next?.range[0] ?? seq.items.at(-1)?.range[1] ?? seq.range[0] + 1
-    const item = JSON.stringify(raw)
+    const item = items.map(raw => JSON.stringify(raw)).join(', ')
     return splice(source, pos, pos, next ? item + ', ' : (index ? ', ' : '') + item)
   }
   const pos = index === seq.items.length ? ruleSpan(yaml, seq, index - 1).end : ruleSpan(yaml, seq, index).start
   const indent = seq.srcToken!.indent
-  return insertLine(yaml, pos, ' '.repeat(indent) + '- ' + block(raw, indent + 2, yaml.eol))
+  return insertLine(yaml, pos, ' '.repeat(indent) + block(items, indent, yaml.eol))
 }
 
 export function deleteRule(input: Input, index: number): string {
@@ -311,6 +320,27 @@ export function deleteRule(input: Input, index: number): string {
   if (seq.flow) return removeFlowItem(yaml.source, seq, index, start, end)
   if (seq.items.length === 1) return setYamlValue(yaml, ['rules'], [])
   return splice(yaml.source, start, end, '')
+}
+
+export function deleteRules(input: Input, indices: number[]) {
+  const yaml = parsed(input)
+  if (!indices.length) return yaml.source
+  const seq = ruleSequence(yaml)
+  // Block items do not share separators. Their earlier offsets stay valid.
+  return [...new Set(indices)].sort((a, b) => b - a).reduce((source, index) =>
+    deleteRule(seq.flow ? source : { ...yaml, source }, index), yaml.source)
+}
+
+export function appendGroup(input: Input, group: Record<string, YamlValue>) {
+  const yaml = parsed(input)
+  const seq = nodeAt(yaml, ['proxy-groups'])
+  if (!isSeq(seq)) return setYamlValue(yaml, ['proxy-groups'], [group])
+  if (seq.flow) {
+    const pos = seq.items.at(-1)?.range[1] ?? seq.range[0] + 1
+    return splice(yaml.source, pos, pos, (seq.items.length ? ', ' : '') + JSON.stringify(group))
+  }
+  const indent = seq.srcToken!.indent
+  return insertLine(yaml, afterLine(yaml.source, seq.range[1]), ' '.repeat(indent) + block([group], indent, yaml.eol))
 }
 
 export function reorderRule(input: Input, fromIndex: number, toIndex: number) {
@@ -367,4 +397,14 @@ export function exportYaml(source: string, mode: ExportMode): string {
     }
   }
   return doc.toString({ lineWidth: 0 })
+}
+
+export function removeGroup(input: Input, name: string) {
+  const yaml = parsed(input)
+  const seq = nodeAt(yaml, ['proxy-groups'])
+  const index = yaml.groups.findIndex(g => g.name === name)
+  if (index < 0 || !isSeq(seq)) return yaml.source
+  if (seq.items.length === 1) return setYamlValue(yaml, ['proxy-groups'], [])
+  const { start, end } = ruleSpan(yaml, seq, index)
+  return seq.flow ? removeFlowItem(yaml.source, seq, index, start, end) : splice(yaml.source, start, end, '')
 }

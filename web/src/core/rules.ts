@@ -62,3 +62,9 @@ export function isGeoRu(rule: Rule): boolean {
   return (rule.type === 'RULE-SET' && rule.value === 'geoip-ru') ||
     (rule.type === 'GEOIP' && rule.value.toUpperCase() === 'RU')
 }
+
+export function isGeoIp(rule: Rule): boolean {
+  return rule.type === 'GEOIP' || (rule.type === 'RULE-SET' && /^geoip-.+/i.test(rule.value))
+}
+
+export const quicReject = 'AND,((NETWORK,udp),(DST-PORT,443)),REJECT'

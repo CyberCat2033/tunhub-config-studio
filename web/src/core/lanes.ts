@@ -1,11 +1,13 @@
+import { bootstrapRule, detectRegion, localRule, metaProvider, regionFor, vpnTarget, type Region } from './regions'
 import { coversCidr, inCidr, ipVersion, matchesPort, parseProbeInput } from './network'
-import { isGeoRu, isQuic, parseRule, type Rule } from './rules'
-import { gameSuffixes, hasSuffix, lanDomains, lanNetworks, ruSuffixes, tiktokSuffixes } from './services'
+import { isGeoIp, isQuic, parseRule, type Rule } from './rules'
+import { gameSuffixes, hasSuffix, lanDomains, lanNetworks, tiktokSuffixes } from './services'
 import {
   deleteRule, ensureRuleProvider, findRuleLine, insertRule, parseYaml, readRules, updateRuleTarget,
   type ParsedYaml,
 } from './yamlEngine'
 
+export { detectRegion } from './regions'
 export { reorderRule } from './yamlEngine'
 
 const services = ['banks', 'games', 'torrents', 'tiktok', 'ads', 'global'] as const
@@ -25,58 +27,51 @@ export interface ServiceCard {
   customRule?: Rule
 }
 
-const adsProvider = {
-  type: 'http', behavior: 'domain', format: 'mrs', interval: 86400,
-  url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs',
-  path: './geosite_ads.mrs',
-}
+const adsProvider = metaProvider('geosite-ads', 'category-ads-all')
 
-function laneOf(target: string): TargetLane {
+export function laneOf(target: string): TargetLane {
   if (target === 'DIRECT' || target === 'COMPATIBLE') return 'direct'
   return ['REJECT', 'REJECT-DROP'].includes(target) ? 'block' : 'vpn'
 }
 
-function action(yaml: ParsedYaml, rules: Rule[], lane: TargetLane): string {
+function action(yaml: ParsedYaml, lane: TargetLane): string {
   if (lane === 'block') return 'REJECT'
   if (lane === 'direct') return 'DIRECT'
-  const fallback = rules.find(r => r.type === 'MATCH')?.target
-  if (fallback && laneOf(fallback) === 'vpn') return fallback
-  const group = yaml.groups.find(g => g.name === 'Fallback') ?? [...yaml.groups].reverse().find(g => !g.hidden)
-  if (typeof group?.name !== 'string') throw new Error('missing_vpn_group')
-  return group.name
+  return vpnTarget(yaml)
 }
 
-function classify(rule: Rule, index: number): ServiceId | undefined {
+function classify(rule: Rule, index: number, region: Region): ServiceId | undefined {
   const { type, value } = rule
   if (type === 'MATCH') return 'global'
+  if (bootstrapRule(rule, region.id)) return
+  if (localRule(rule, region)) return 'banks'
   if (type === 'RULE-SET') {
-    if (value === 'geosite-ru' || value === 'geoip-ru') return 'banks'
     if (value === 'geosite-tiktok') return 'tiktok'
     if (value === 'geosite-ads') return 'ads'
+    return `custom:${index}`
   }
   if (type === 'DST-PORT' && value === '6881-6889') return 'torrents'
   if (type === 'DOMAIN' || type === 'DOMAIN-SUFFIX') {
     const host = value.toLowerCase()
-    if (lanDomains.includes(host) || host === 'common.dot.dns.yandex.net') return
+    if (lanDomains.includes(host)) return
     if (hasSuffix(host, gameSuffixes)) return 'games'
     if (hasSuffix(host, tiktokSuffixes)) return 'tiktok'
-    if (hasSuffix(host, ruSuffixes)) return 'banks'
   }
   if (type === 'DOMAIN-KEYWORD' && value.toLowerCase() === 'tiktok') return 'tiktok'
-  if (type.startsWith('IP-CIDR') && (lanNetworks.includes(value) ||
-      ['77.88.8.8/32', '77.88.8.1/32'].includes(value))) return
+  if (type.startsWith('IP-CIDR') && lanNetworks.includes(value)) return
   const networkPort = type === 'AND' && rule.operands.length === 2 &&
     rule.operands.some(c => c.type === 'NETWORK') && rule.operands.some(c => c.type === 'DST-PORT')
   if (['DOMAIN', 'DOMAIN-SUFFIX', 'DOMAIN-KEYWORD', 'IP-CIDR', 'IP-CIDR6', 'DST-PORT'].includes(type) ||
       (networkPort && !(isQuic(rule) && rule.target === 'REJECT'))) return `custom:${index}`
 }
 
-export function projectLanes(source: string): ServiceCard[] {
-  const yaml = parseYaml(source)
+export function projectLanes(source: string | ParsedYaml): ServiceCard[] {
+  const yaml = typeof source === 'string' ? parseYaml(source) : source
+  const region = regionFor(detectRegion(yaml))
   const rules = readRules(yaml)
   const cards = new Map<ServiceId, number[]>(services.map(id => [id, []]))
   rules.forEach((rule, index) => {
-    const id = classify(rule, index)
+    const id = classify(rule, index, region)
     if (!id) return
     if (!cards.has(id)) cards.set(id, [])
     cards.get(id)!.push(index)
@@ -95,12 +90,14 @@ export function projectLanes(source: string): ServiceCard[] {
 
 function insertionIndex(rules: Rule[], custom?: Rule) {
   const index = rules.findIndex(rule => {
-    if (rule.type === 'MATCH' || isGeoRu(rule) || isQuic(rule)) return true
+    if (rule.type === 'MATCH' || isGeoIp(rule) || isQuic(rule)) return true
     if (!custom) return false
+    if (rule.type === 'RULE-SET') return true
     if (rule.type === custom.type && rule.value === custom.value) return true
     if (rule.type === custom.type && rule.type.startsWith('IP-CIDR')) {
       return coversCidr(rule.value, custom.value)
     }
+    if (rule.type === 'DOMAIN' && custom.type === 'DOMAIN-SUFFIX' && rule.value === custom.value) return true
     if (rule.type === 'DOMAIN-SUFFIX' && custom.type === 'DOMAIN-SUFFIX') return hasSuffix(custom.value, [rule.value])
     if (rule.type === 'DST-PORT') {
       const port = custom.operands.find(c => c.type === 'DST-PORT')?.value ?? custom.value
@@ -115,8 +112,9 @@ export function moveServiceToLane(source: string, id: ServiceId, lane: TargetLan
   if (id === 'global') throw new Error('locked_service')
   const yaml = parseYaml(source)
   const rules = readRules(yaml)
-  const indices = rules.flatMap((rule, i) => classify(rule, i) === id ? [i] : [])
-  const target = action(yaml, rules, lane)
+  const region = regionFor(detectRegion(yaml))
+  const indices = rules.flatMap((rule, i) => classify(rule, i, region) === id ? [i] : [])
+  const target = action(yaml, lane)
   if (id === 'ads') {
     if (!indices.length && lane === 'direct') return source
     const withProvider = ensureRuleProvider(yaml, 'geosite-ads', adsProvider)
@@ -151,14 +149,19 @@ function customRule(input: string, target: string) {
 export function addCustomRule(source: string, input: string, lane: TargetLane) {
   const yaml = parseYaml(source)
   const rules = readRules(yaml)
-  const raw = customRule(input, action(yaml, rules, lane))
-  const index = insertionIndex(rules, parseRule(raw))
+  const raw = customRule(input, action(yaml, lane))
+  const condition = parseRule(raw)
+  const existing = rules.findIndex(r => r.type === condition.type && r.value === condition.value)
+  if (existing >= 0 && !isQuic(condition) && !bootstrapRule(rules[existing], detectRegion(yaml))) {
+    return updateRuleTarget(yaml, existing, condition.target)
+  }
+  const index = insertionIndex(rules, condition)
   return rules[index]?.raw === raw ? source : insertRule(yaml, index, raw)
 }
 
 export function removeCustomRule(source: string, ruleIndex: number) {
   const yaml = parseYaml(source)
   const rule = readRules(yaml)[ruleIndex]
-  if (!rule || classify(rule, ruleIndex) !== `custom:${ruleIndex}`) throw new RangeError('not_custom_rule')
+  if (!rule || classify(rule, ruleIndex, regionFor(detectRegion(yaml))) !== `custom:${ruleIndex}`) throw new RangeError('not_custom_rule')
   return deleteRule(yaml, ruleIndex)
 }

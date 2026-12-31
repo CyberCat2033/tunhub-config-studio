@@ -1,4 +1,4 @@
-import type { Core, ProxyDescriptor } from './compilerClient'
+import type { Core, PreviewInput, ProxyDescriptor } from './compilerClient'
 import { strings, type Mapping } from './yamlEngine'
 
 export const simulatedNodes = [
@@ -8,17 +8,37 @@ export const simulatedNodes = [
   { name: 'AmneziaWG-Alex_DE', type: 'WireGuard' },
 ] as const satisfies readonly ProxyDescriptor[]
 
+export type SimulatedNode = { name: string; type: typeof simulatedNodes[number]['type'] | 'AmneziaWG' }
+
 export interface PoolState {
+  customNodes?: readonly SimulatedNode[]
+  serviceMode?: Readonly<Record<string, boolean>>
   core?: Core
   emptyFastPool?: boolean
   emptyAwgPool?: boolean
   online?: Readonly<Record<string, boolean>>
 }
 
+export function compilerInput(template: string, state: PoolState): PreviewInput {
+  const proxies = (state.customNodes ?? simulatedNodes).map(({ name, type }) => ({
+    name, type: type === 'AmneziaWG' ? 'WireGuard' : type,
+  }))
+  const core = state.core ?? 'mihomo'
+  const unsupported = core === 'concord' ? 'TrustTunnel' : 'Naive'
+  const hiddenProxies: string[] = []
+  const coreExcludedProxies: string[] = []
+  for (const { name, type } of proxies) {
+    if (state.serviceMode?.[name] === true || (type === 'WireGuard' ? state.emptyAwgPool : state.emptyFastPool)) {
+      hiddenProxies.push(name)
+    } else if (type === unsupported) coreExcludedProxies.push(name)
+  }
+  return { template, core, proxies, hiddenProxies, coreExcludedProxies }
+}
+
 export function availableNodes(state: PoolState) {
-  const unsupported = state.core === 'concord' ? 'TrustTunnel' : 'Naive'
-  return simulatedNodes.filter(node => node.type !== unsupported &&
-    !(node.type === 'WireGuard' ? state.emptyAwgPool : state.emptyFastPool))
+  const { proxies, hiddenProxies, coreExcludedProxies } = compilerInput('', state)
+  const excluded = new Set([...(hiddenProxies ?? []), ...(coreExcludedProxies ?? [])])
+  return proxies.filter(node => !excluded.has(node.name))
 }
 
 export interface Resolution {
@@ -32,9 +52,9 @@ export interface Resolution {
 }
 
 // Match ProfileCompiler's limited preview grammar. Never run arbitrary YAML regexes.
-function filter(pattern: unknown) {
+export function compileFilter(pattern: unknown, limit = 256) {
   if (pattern == null || pattern === '') return
-  if (typeof pattern !== 'string' || pattern.length > 256) throw new Error('unsupported_filter')
+  if (typeof pattern !== 'string' || pattern.length > limit) throw new Error('unsupported_filter')
   const insensitive = pattern.startsWith('(?i)')
   const source = insensitive ? pattern.slice(4) : pattern
   if (!/^[\p{L}\p{N}_ |()^$-]+$/u.test(source)) throw new Error('unsupported_filter')
@@ -76,10 +96,10 @@ export function resolveGroup(groups: Mapping[], target: string, state: PoolState
       return terminal(name, null, 'provider_snapshot_required')
     }
     let members = strings(group.proxies).filter(member =>
-      !simulatedNodes.some(node => node.name === member) || nodes.some(node => node.name === member))
+      !(state.customNodes ?? simulatedNodes).some(node => node.name === member) || nodes.some(node => node.name === member))
     try {
-      const include = filter(group.filter)
-      const exclude = filter(group['exclude-filter'])
+      const include = compileFilter(group.filter)
+      const exclude = compileFilter(group['exclude-filter'])
       const types = String(group['exclude-type'] ?? '').toLowerCase().split('|')
       if (group['include-all-proxies']) {
         members.push(...nodes.filter(node => !include || include.test(node.name)).map(node => node.name))
@@ -97,7 +117,7 @@ export function resolveGroup(groups: Mapping[], target: string, state: PoolState
       const result = resolve(emptyFallback)
       // A rejecting empty pool cannot serve a parent group's health check.
       const online = emptyFallback.startsWith('REJECT') ? false : result.online
-      return { ...result, chain: [name, ...result.chain], emptyFallback, online }
+      return { ...result, chain: [name, ...result.chain], emptyFallback, online, leaked: result.finalTarget === 'DIRECT' }
     }
 
     // Health affects selection only. Offline nodes remain resolved members.

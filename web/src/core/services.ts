@@ -28,3 +28,8 @@ export function isLanNetwork(cidr: string) {
 export function hasSuffix(host: string, suffixes: string[]) {
   return suffixes.some(suffix => host === suffix || host.endsWith('.' + suffix))
 }
+
+export const cnSuffixes = ['cn', 'baidu.com', 'bilibili.com', 'qq.com', 'taobao.com', 'alipay.com', 'wechat.com', '163.com']
+export const irSuffixes = ['digikala.com', 'aparat.com', 'shaparak.ir', 'ir']
+export const aiSuffixes = ['openai.com', 'chatgpt.com', 'claude.ai', 'gemini.google.com']
+export const telegramSuffixes = ['t.me', 'telegram.org', 'telegram.me']

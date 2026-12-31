@@ -1,6 +1,6 @@
 import type { Core } from './compilerClient'
 import { coversCidr, inCidr, ipVersion, matchesPort, networkPrefix } from './network'
-import { isGeoRu, isQuic, type Rule } from './rules'
+import { isGeoIp, isQuic, type Rule } from './rules'
 import { isLanNetwork, mtprotoNetworks } from './services'
 import {
   appendStrings, deleteRule, findGroupLine, findKeyLine, findRuleLine, insertRule, mapping,
@@ -129,7 +129,7 @@ export function lintYaml(source: string, core: Core = 'mihomo'): Finding[] {
     findings.push({ id: code + '-' + line + '-' + findings.length, code, severity, line, en, ru, fix })
   }
 
-  const geo = rules.findIndex(isGeoRu)
+  const geo = rules.findIndex(isGeoIp)
   const shadowed = shadowDetector()
   rules.forEach((rule, index) => {
     const line = findRuleLine(yaml, index)

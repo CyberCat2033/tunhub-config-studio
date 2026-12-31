@@ -1,7 +1,7 @@
 import { domainMatches, inCidr, ipVersion, matchesPort, parseProbeInput, type Probe } from './network'
 import { resolveGroup, type PoolState } from './proxyGroups'
 import type { Condition } from './rules'
-import { hasSuffix, ruSuffixes, tiktokSuffixes } from './services'
+import { aiSuffixes, cnSuffixes, irSuffixes, mtprotoNetworks, telegramSuffixes, hasSuffix, ruSuffixes, tiktokSuffixes } from './services'
 import { findRuleLine, mapping, parseYaml, readRules, strings, type Mapping, type ParsedYaml } from './yamlEngine'
 
 export { parseProbeInput, type Probe } from './network'
@@ -89,6 +89,19 @@ function dnsStep(dns: Mapping, probe: Probe, staticHost: boolean, direct: boolea
 // membership in a remote list. Unknown inside NOT must not become true.
 function representative(name: string, probe: Probe, address?: string): boolean | undefined {
   switch (name) {
+    case 'geosite-cn': return hasSuffix(probe.host, cnSuffixes) || undefined
+    case 'geosite-ir': return hasSuffix(probe.host, irSuffixes) || undefined
+    case 'geosite-ai': return hasSuffix(probe.host, aiSuffixes) || undefined
+    case 'geosite-apple-cn': return hasSuffix(probe.host, ['apple.com.cn', 'icloud.com.cn', 'apple.cn', 'icloud.cn']) || undefined
+    case 'geosite-telegram': return hasSuffix(probe.host, telegramSuffixes) || undefined
+    case 'geosite-google': return hasSuffix(probe.host, ['google.com', 'gstatic.com', 'googleapis.com']) || undefined
+    case 'geosite-discord': return hasSuffix(probe.host, ['discord.com', 'discord.gg', 'discordapp.com']) || undefined
+    case 'geosite-youtube': return hasSuffix(probe.host, ['youtube.com', 'youtu.be', 'googlevideo.com']) || undefined
+    case 'geoip-telegram': return address && mtprotoNetworks.some(net => inCidr(address, net)) || undefined
+    case 'geoip-cn': return address && ['223.5.5.0/24', '119.29.29.0/24', '180.101.49.0/24', '114.114.114.0/24', '220.181.0.0/16']
+      .some(net => inCidr(address, net)) || undefined
+    case 'geoip-ir': return address && ['5.160.0.0/16', '185.143.232.0/22', '178.22.122.0/24', '94.182.0.0/16']
+      .some(net => inCidr(address, net)) || undefined
     case 'geosite-ru': return hasSuffix(probe.host, ruSuffixes) || undefined
     case 'geosite-tiktok': return hasSuffix(probe.host, tiktokSuffixes) || undefined
     case 'geosite-ads': return hasSuffix(probe.host, [
@@ -176,8 +189,8 @@ function evaluateRules(
   }
 }
 
-export function traceRoute(source: string, input: Probe | string, state: SimState = {}) {
-  const yaml = parseYaml(source)
+export function traceRoute(source: string | ParsedYaml, input: Probe | string, state: SimState = {}) {
+  const yaml = typeof source === 'string' ? parseYaml(source) : source
   const probe = typeof input === 'string' ? parseProbeInput(input) : input
   const reasons = new Set<string>()
   const ruleSet: RuleSetMatch = (name, address) => {

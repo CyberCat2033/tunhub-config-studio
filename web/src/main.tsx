@@ -1,10 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { presets } from '@/core/presets'
+import App from './ui/App'
+import './ui/theme.css'
 
-createRoot(document.getElementById('root')!).render(
-  <main>
-    <h1>TunHub Config Studio</h1>
-    <h2>{presets.daily.name}</h2>
-    <pre>{presets.daily.yaml}</pre>
-  </main>,
-)
+createRoot(document.getElementById('root')!).render(<App />)
