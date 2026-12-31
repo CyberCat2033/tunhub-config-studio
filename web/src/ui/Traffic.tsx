@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ListChecks, Radar } from 'lucide-react'
 import { addCustomRule } from '@/core/lanes'
-import { simulatedNodes } from '@/core/proxyGroups'
+import { simulatedNodes, supportsCore } from '@/core/proxyGroups'
 import { parseProbeInput, traceRoute } from '@/core/routeTracer'
 import { Highway, pathFor, type Trace } from './Highway'
 import { lanes, laneNames, useStudio } from './studio'
@@ -57,7 +57,7 @@ function Servers() {
   const { core, setCore, pool, change, chaos, setBurst } = useStudio()
   return <div className="row servers">
     {(pool.customNodes ?? simulatedNodes).map(node => {
-      if (core === 'mihomo' && node.type === 'Naive' || core === 'concord' && node.type === 'TrustTunnel') return null
+      if (core !== 'both' && !supportsCore(node, core)) return null
       const reserve = node.type === 'WireGuard' || node.type === 'AmneziaWG'
       const pruned = pool.serviceMode?.[node.name] || (reserve ? pool.emptyAwgPool : pool.emptyFastPool)
       const online = pool.online?.[node.name] !== false

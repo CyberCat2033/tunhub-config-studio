@@ -3,7 +3,8 @@ web/dist/
 web/public/tunhub-compiler.js
 web/public/tunhub-compiler.js.deps
 web/public/tunhub-compiler.js.map
-companion/embeddist/
+companion/embeddist/*
+!companion/embeddist/.placeholder/
 bin/
 .dart_tool/
 **/.dart_tool/

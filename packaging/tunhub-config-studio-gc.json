@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "tunhub-config-studio-providers",
+      "kind": "max_age",
+      "base": "~/.cache/tunhub-config-studio",
+      "globs": ["providers/*"],
+      "days": 30
+    }
+  ]
+}

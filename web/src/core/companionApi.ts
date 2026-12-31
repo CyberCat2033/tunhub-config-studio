@@ -3,7 +3,7 @@ import type { SimulatedNode } from './proxyGroups'
 
 export interface CompanionMeta {
   connected: boolean
-  session?: { active: boolean; proxies?: SimulatedNode[]; yaml?: string }
+  session?: { active: boolean; targetCore?: Core; proxies?: SimulatedNode[]; yaml?: string }
 }
 
 export interface CoreCheckResult {

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TunHub plugin session v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/tunhub-plugin-request"
+    },
+    {
+      "$ref": "#/$defs/tunhub-plugin-result"
+    },
+    {
+      "$ref": "#/$defs/ready"
+    }
+  ],
+  "$defs": {
+    "tunhub-plugin-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "pluginId",
+        "targetCore",
+        "baseTemplatePath",
+        "resultPath",
+        "proxyDescriptors"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "pluginId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,47}$"
+        },
+        "targetCore": {
+          "type": "string",
+          "enum": [
+            "mihomo",
+            "concord"
+          ]
+        },
+        "baseTemplatePath": {
+          "const": "input/base.yml"
+        },
+        "resultPath": {
+          "const": "output/result.json"
+        },
+        "proxyDescriptors": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 5000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type",
+              "protocol",
+              "coreCompatible"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z]+-[1-9][0-9]*$"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "vless",
+                  "wireguard",
+                  "naive",
+                  "trusttunnel"
+                ]
+              },
+              "protocol": {
+                "type": "string",
+                "enum": [
+                  "vless",
+                  "awg",
+                  "naive",
+                  "tt"
+                ]
+              },
+              "coreCompatible": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tunhub-plugin-result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "status",
+        "templatePath",
+        "templateSha256"
+      ],
+      "properties": {
+        "format": {
+          "const": "tunhub-plugin-result"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "status": {
+          "const": "applied"
+        },
+        "templatePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^output/(?!.*\\.\\.)(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+        },
+        "templateSha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[0-9A-Fa-f]{64}$"
+        }
+      }
+    },
+    "ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ready",
+        "url"
+      ],
+      "properties": {
+        "ready": {
+          "const": true
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^http://127\\.0\\.0\\.1:[1-9][0-9]{0,4}/[^\\s\\\\?#]*\\?(?:[^#&\\s]+&)*token=[^#&\\s]+(?:&[^#&\\s]+)*$"
+        }
+      }
+    }
+  }
+}

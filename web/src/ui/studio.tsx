@@ -158,8 +158,9 @@ function useSession() {
     const session = result.session
     if (session?.active) {
       try {
-        if (session.yaml) inspect(session.yaml)
-        setHistory(h => ({ ...h, current: { ...h.current, source: session.yaml || h.current.source,
+        if (session.yaml !== undefined) inspect(session.yaml)
+        if (session.targetCore) setCore(session.targetCore)
+        setHistory(h => ({ ...h, current: { ...h.current, source: session.yaml ?? h.current.source,
           pool: { customNodes: session.proxies }, enabled: [] } }))
       } catch { return notify('Invalid TunHub session') }
     }

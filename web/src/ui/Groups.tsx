@@ -28,7 +28,7 @@ function Sandbox() {
   }
   function update(i: number, patch: Partial<SimulatedNode>) {
     const list = [...nodes]
-    list[i] = { ...nodes[i], ...patch }
+    list[i] = { ...nodes[i], ...patch, ...(patch.type ? { core: undefined } : {}) }
     save(list, patch.name ? nodes[i].name : undefined, patch.name)
   }
   return <section className="panel stack">

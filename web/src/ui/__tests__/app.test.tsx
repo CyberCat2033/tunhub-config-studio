@@ -162,6 +162,25 @@ it('uses an active local session and requires explicit provider fetch opt-in', a
   expect(await screen.findByText(/mihomo · valid/)).toBeInTheDocument()
 })
 
+it('uses the session core and finishes on a 204 without reconnecting', async () => {
+  window.history.replaceState(null, '', '/?token=studio')
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: () => ({
+    session: { active: true, targetCore: 'concord', proxies: [
+      { id: 'Mock-1', name: 'Mock-1', type: 'VLESS', core: 'mihomo' },
+    ] },
+  }) }).mockResolvedValueOnce({ ok: true, status: 204 })
+  vi.stubGlobal('fetch', fetch)
+  render(<App />)
+  await screen.findByText(/Connected to TunHub/)
+  expect(screen.getByLabelText('Core')).toHaveValue('concord')
+  expect(screen.queryByRole('button', { name: 'Mock-1' })).toBeNull()
+  click('Apply & Return to TunHub')
+  expect(await screen.findByText(/Applied to TunHub — you can close this tab/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Apply & Return/ })).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls[1][0]).toBe('/api/session/apply')
+})
+
 it('runs a batch scenario and reroutes only one row', () => {
   render(<App />)
   click('Test Multiple')

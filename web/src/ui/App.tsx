@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Braces, Moon, Play, Sun } from 'lucide-react'
 import { applyTunHubSession } from '@/core/companionApi'
 import { regions, type RegionId } from '@/core/regions'
@@ -54,6 +54,7 @@ function Verdict() {
 
 function Workspace() {
   const s = useStudio()
+  const [applyState, setApplyState] = useState<'idle' | 'pending' | 'applied'>('idle')
   const { lang, light, reduced, tab, sheet, region, meta, navigate, xray, setSheet, setBurst } = s
   const Panel = panels[tab]
   const focusProbe = () => document.getElementById('probe')?.focus()
@@ -62,6 +63,7 @@ function Workspace() {
     document.getElementById('traffic')?.scrollIntoView?.({ block: 'nearest' })
   }
   useEffect(() => {
+    if (applyState === 'applied') return
     function keydown(event: KeyboardEvent) {
       const key = event.key.toLowerCase()
       if (key === 'escape' && sheet) {
@@ -86,6 +88,12 @@ function Workspace() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   })
+  if (applyState === 'applied') return <main className="app">
+    <div role="status" className="banner row"><strong>{s.t(
+      'Applied to TunHub — you can close this tab.',
+      'Изменения переданы в TunHub — вкладку можно закрыть.',
+    )}</strong></div>
+  </main>
   const quests = [
     ['Move an app', () => { navigate(0); document.getElementById('tiktok')?.focus() }],
     ['Check a domain', focusProbe], ['Try empty pool', s.chaos], ['Play a lab or open X-Ray', () => s.watch(0)],
@@ -114,9 +122,10 @@ function Workspace() {
       </div>
     </header>
     {meta.session?.active && <div className="banner row"><strong>Connected to TunHub · Real proxy names loaded (no secrets)</strong>
-      <button className="primary end" onClick={async () => {
-        try { await applyTunHubSession(s.source, s.archetype); s.notify('Applied to TunHub') }
-        catch (error) { s.notify(message(error)) }
+      <button className="primary end" disabled={applyState === 'pending'} onClick={async () => {
+        setApplyState('pending')
+        try { await applyTunHubSession(s.source, s.archetype); setApplyState('applied') }
+        catch (error) { setApplyState('idle'); s.notify(message(error)) }
       }}>Apply &amp; Return to TunHub</button></div>}
     {!s.hidden && <div className="quest-strip"><span className="quest-label">Try it live</span>
       {quests.map(([label, run], i) => <button key={label} className={'quest-chip' + (s.quests.includes(i) ? ' done' : '')} onClick={run}>

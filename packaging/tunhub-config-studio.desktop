@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TunHub Config Studio
+Comment=Edit and validate TunHub configuration templates
+Exec=tunhub-config-studio --app
+Icon=tunhub-config-studio
+Terminal=false
+Categories=Network;Utility;

@@ -8,7 +8,17 @@ export const simulatedNodes = [
   { name: 'AmneziaWG-Alex_DE', type: 'WireGuard' },
 ] as const satisfies readonly ProxyDescriptor[]
 
-export type SimulatedNode = { name: string; type: typeof simulatedNodes[number]['type'] | 'AmneziaWG' }
+export type SimulatedNode = {
+  id?: string
+  name: string
+  type: typeof simulatedNodes[number]['type'] | 'AmneziaWG'
+  core?: Core | 'both'
+}
+
+export function supportsCore(node: SimulatedNode, core: Core) {
+  if (node.core) return node.core === 'both' || node.core === core
+  return node.type !== (core === 'concord' ? 'TrustTunnel' : 'Naive')
+}
 
 export interface PoolState {
   customNodes?: readonly SimulatedNode[]
@@ -20,17 +30,17 @@ export interface PoolState {
 }
 
 export function compilerInput(template: string, state: PoolState): PreviewInput {
-  const proxies = (state.customNodes ?? simulatedNodes).map(({ name, type }) => ({
+  const nodes = state.customNodes ?? simulatedNodes
+  const proxies = nodes.map(({ name, type }) => ({
     name, type: type === 'AmneziaWG' ? 'WireGuard' : type,
   }))
   const core = state.core ?? 'mihomo'
-  const unsupported = core === 'concord' ? 'TrustTunnel' : 'Naive'
   const hiddenProxies: string[] = []
   const coreExcludedProxies: string[] = []
-  for (const { name, type } of proxies) {
+  for (const [i, { name, type }] of proxies.entries()) {
     if (state.serviceMode?.[name] === true || (type === 'WireGuard' ? state.emptyAwgPool : state.emptyFastPool)) {
       hiddenProxies.push(name)
-    } else if (type === unsupported) coreExcludedProxies.push(name)
+    } else if (!supportsCore(nodes[i], core)) coreExcludedProxies.push(name)
   }
   return { template, core, proxies, hiddenProxies, coreExcludedProxies }
 }
