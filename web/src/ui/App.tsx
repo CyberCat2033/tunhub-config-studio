@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Braces, Moon, Play, Sun } from 'lucide-react'
+import { Braces, Moon, Package, Play, Sun } from 'lucide-react'
 import { applyTunHubSession } from '@/core/companionApi'
 import { regions, type RegionId } from '@/core/regions'
 import { Dialog, Snackbar } from './controls'
@@ -117,6 +117,7 @@ function Workspace() {
         <button onClick={() => s.setLight(!light)}>{light ? <Moon /> : <Sun />}{light ? 'Dark' : 'Light'}</button>
         <button onClick={() => s.setReduced(!reduced)}>Motion: {reduced ? 'Reduced' : 'Full'}</button>
         <button onClick={() => xray()} aria-keyshortcuts="X"><Braces /> X-Ray YAML <kbd>X</kbd></button>
+        {!meta.session?.active && <button onClick={() => window.location.assign('./plugins.html')}><Package /> TunHub Plugins</button>}
         <button aria-label="Keyboard shortcuts (?)" onClick={() => setSheet('help')}>?</button>
         <button className="primary" onClick={test} aria-keyshortcuts="T"><Play fill="currentColor" /> Test My Setup <kbd>T</kbd></button>
       </div>

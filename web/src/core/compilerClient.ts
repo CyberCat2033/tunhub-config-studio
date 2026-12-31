@@ -63,7 +63,7 @@ export class CompilerClient {
   }
 
   private createWorker() {
-    const worker = new Worker('/tunhub-compiler.js')
+    const worker = new Worker(import.meta.env.BASE_URL + 'tunhub-compiler.js')
     worker.onmessage = ({ data }: MessageEvent<PreviewResult>) => {
       if (data.id !== this.pending?.id) return
       this.pending.resolve(data)
