@@ -59,9 +59,9 @@ func EncodeValidationFrame(yamlBytes []byte, resources map[string][]byte) ([]byt
 	return frame, nil
 }
 
-func DiscoverWorker(core, explicitPath string) (string, error) {
+func DiscoverWorkers(core, explicitPath string) ([]string, error) {
 	if core != "mihomo" && core != "concord" {
-		return "", errors.New("unknown core")
+		return nil, errors.New("unknown core")
 	}
 	if explicitPath == "" {
 		explicitPath = os.Getenv("TUNHUB_" + strings.ToUpper(core) + "_BIN")
@@ -70,7 +70,7 @@ func DiscoverWorker(core, explicitPath string) (string, error) {
 	if explicitPath == "" {
 		home, err := localfs.Home()
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		name := "tunhub-" + core
 		candidates = []string{
@@ -79,25 +79,47 @@ func DiscoverWorker(core, explicitPath string) (string, error) {
 			filepath.Join(home, "TunHub/build", core, "linux", name),
 		}
 	}
+	var found []string
 	for _, path := range candidates {
 		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode()&0111 != 0 {
-			return filepath.Abs(path)
+			if abs, err := filepath.Abs(path); err == nil {
+				found = append(found, abs)
+			}
 		}
 	}
-	return "", os.ErrNotExist
+	if len(found) == 0 {
+		return nil, os.ErrNotExist
+	}
+	return found, nil
+}
+
+func DiscoverWorker(core, explicitPath string) (string, error) {
+	found, err := DiscoverWorkers(core, explicitPath)
+	if err != nil {
+		return "", err
+	}
+	return found[0], nil
 }
 
 func Validate(ctx context.Context, core string, yamlBytes []byte, opts Options) CoreCheckResult {
 	if len(yamlBytes) > localfs.MaxYAML {
 		return CoreCheckResult{Status: "invalid", Code: "input_limit"}
 	}
-	bin, err := DiscoverWorker(core, opts.ExplicitPath)
+	bins, err := DiscoverWorkers(core, opts.ExplicitPath)
 	if err != nil {
 		return CoreCheckResult{Status: "unavailable", Code: "runtime_unavailable"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 26*time.Second)
 	defer cancel()
-	result := run(ctx, bin, core, yamlBytes, nil)
+	var bin string
+	var result CoreCheckResult
+	for _, candidate := range bins {
+		bin = candidate
+		result = run(ctx, bin, core, yamlBytes, nil)
+		if result.Status != "unavailable" || result.Code != "core_failure" || ctx.Err() != nil {
+			break
+		}
+	}
 	if result.Code == "provider_content" {
 		result.Status = "incomplete"
 		home, err := localfs.Home()
