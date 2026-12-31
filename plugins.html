@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TunHub Plugins Hub · Config Studio, Hysteria2 &amp; TUIC v5</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --s0: #130e0e; --s1: #1d1515; --s2: #251b1c; --s3: #2e2223;
+    --p: #f7b7ba; --on-p: #492326;
+    --pri-cont: #6a343b; --on-pri-cont: #ffdade;
+    --sec-cont: #5d3e41; --on-sec-cont: #ffdade;
+    --text: #f5eded; --muted: #cbbabb; --outline: #a48b8f; --ov: #493638;
+    --ok: #84d9a6; --ok-bg: #1b3124;
+    --sky: #9ed0ff; --sky-bg: #1a2d3d;
+    --spring: 260ms cubic-bezier(0.34, 1.42, 0.64, 1);
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font: 14.5px/1.55 system-ui, -apple-system, Roboto, Inter, sans-serif;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --s0: #fff8f7; --s1: #f6eceb; --s2: #f0e2e3; --s3: #e8d6d8;
+    --p: #874c53; --on-p: #ffffff;
+    --pri-cont: #ffdade; --on-pri-cont: #380d14;
+    --sec-cont: #f1d2d7; --on-sec-cont: #522c34;
+    --text: #271819; --muted: #695457; --outline: #8c7377; --ov: #ddc8ca;
+    --ok: #1f6b43; --ok-bg: #ddf3e6;
+    --sky: #0e5a94; --sky-bg: #dfeffc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1120px; padding: clamp(16px, 3vw, 36px); background: var(--s0); color: var(--text); }
+  :focus-visible { outline: 2.5px solid var(--p); outline-offset: 2px; }
+  a { color: var(--p); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 0.84em; background: var(--s2); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .end { margin-inline-start: auto; }
+  .muted { color: var(--muted); }
+  .btn {
+    min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--ov);
+    background: var(--s2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; text-decoration: none !important;
+    transition: background 180ms ease, border-color 180ms ease, transform var(--spring);
+  }
+  .btn:hover { background: var(--s3); border-color: var(--p); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--p); color: var(--on-p); border-color: transparent; }
+  .btn.tonal { background: var(--sec-cont); color: var(--on-sec-cont); border-color: transparent; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 680;
+    padding: 3px 10px; border-radius: 999px; background: var(--sec-cont); color: var(--on-sec-cont);
+  }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.sky { background: var(--sky-bg); color: var(--sky); }
+  .hero {
+    background: radial-gradient(120% 120% at 10% 0%, color-mix(in srgb, var(--pri-cont) 32%, var(--s1)), var(--s1) 66%);
+    border: 1px solid var(--ov); border-radius: 28px; padding: clamp(20px, 3vw, 32px); margin-bottom: 22px;
+  }
+  .hero h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.85rem); letter-spacing: -0.02em; }
+  .hero p { margin: 8px 0 0; color: var(--muted); max-width: 72ch; }
+  .trust-strip {
+    margin-top: 16px; padding: 12px 15px; border-radius: 16px; background: var(--s2); border: 1px solid var(--ov);
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 0.84rem;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: var(--s1); border: 1px solid var(--ov); border-radius: 22px; padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card h2 { margin: 0; font-size: 1.08rem; }
+  .url-box {
+    font-family: var(--mono); font-size: 0.78rem; padding: 10px 12px; border-radius: 12px;
+    background: var(--s0); border: 1px solid var(--ov); word-break: break-all; user-select: all;
+  }
+  .meta { font-size: 0.8rem; color: var(--muted); display: grid; gap: 4px; }
+  .steps {
+    background: var(--s1); border: 1px solid var(--ov); border-radius: 22px; padding: 18px 22px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;
+  }
+  .step strong { display: block; margin-bottom: 4px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    background: var(--s3); border: 1px solid var(--p); color: var(--text);
+    padding: 9px 18px; border-radius: 14px; font-weight: 600; font-size: 0.86rem;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="row">
+    <div>
+      <h1>TunHub Plugins Hub · v0.1.0</h1>
+      <p data-en="Signed Ed25519 v2 bundles ready to paste into TunHub → Settings → Plugins → Install from URL."
+         data-ru="Подписанные Ed25519 v2-бандлы — скопируй любую ссылку и вставь в TunHub → Настройки → Плагины → Установить по URL.">
+        Signed Ed25519 v2 bundles ready to paste into TunHub → Settings → Plugins → Install from URL.
+      </p>
+    </div>
+    <div class="row end">
+      <a class="btn primary" href="./">Open Web Config Studio</a>
+      <button class="btn" id="langBtn">Explain: EN</button>
+      <button class="btn" id="themeBtn">Light</button>
+    </div>
+  </div>
+  <div class="trust-strip">
+    <span class="badge sky">Signed Third-Party · Ed25519 TOFU</span>
+    <span><strong class="muted">Key ID:</strong> <code>cybercat-studio-v1</code></span>
+    <span><strong class="muted">Key SHA-256:</strong> <code id="keyFp">84bed439039a56788b08f022ef0fbfe8986df01c37ba0a8591776f74477cbaef</code></span>
+  </div>
+</header>
+
+<main class="grid" id="cards"></main>
+
+<section class="steps" aria-label="Install steps">
+  <div class="step">
+    <strong>1. Copy immutable URL</strong>
+    <span class="muted" data-en="Pick a plugin card above and click Copy Install URL. Every bundle is version-pinned (no floating main branch)."
+          data-ru="Выбери карточку выше и нажми Copy Install URL. Все ссылки привязаны к неизменяемому релизу v0.1.0.">
+      Pick a plugin card above and click Copy Install URL. Every bundle is version-pinned (no floating main branch).
+    </span>
+  </div>
+  <div class="step">
+    <strong>2. Paste in TunHub</strong>
+    <span class="muted" data-en="Open TunHub → Settings → Plugins → Install from URL and paste the HTTPS link."
+          data-ru="Открой TunHub → Настройки → Плагины → Установить по URL и вставь HTTPS-ссылку.">
+      Open TunHub → Settings → Plugins → Install from URL and paste the HTTPS link.
+    </span>
+  </div>
+  <div class="step">
+    <strong>3. Verify fingerprint &amp; install</strong>
+    <span class="muted" data-en="Match the Ed25519 Key SHA-256 shown in TunHub against the fingerprint above, review permissions, and approve."
+          data-ru="Сверь отпечаток ключа Ed25519 в диалоге TunHub со строкой выше, проверь права доступа и подтверди установку.">
+      Match the Ed25519 Key SHA-256 shown in TunHub against the fingerprint above, review permissions, and approve.
+    </span>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+  const PLUGINS = [
+    {
+      id: 'tunhub-config-studio',
+      title: 'TunHub Config Studio',
+      version: '0.1.0',
+      kind: 'Desktop Companion · Linux x64',
+      badges: [['sky', 'Desktop Tool'], ['ok', 'Ed25519 Signed']],
+      en: 'Visual base.yml traffic-lane editor, route tracer, animated explainers, and Mihomo/Concord THV1 validator. Opens directly from TunHub template settings.',
+      ru: 'Визуальный no-code редактор base.yml, трассировщик доменов, анимированные объяснения и проверка через Mihomo/Concord THV1. Запускается прямо из настроек шаблона TunHub.',
+      url: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tunhub-config-studio.bundle.json',
+      mirror: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/tunhub-config-studio.bundle.json',
+      scopes: 'base_template.read · base_template.propose · proxy_descriptors.names_only · ui.local_loopback',
+      extra: { label: 'Open Online', href: './' }
+    },
+    {
+      id: 'hysteria2',
+      title: 'Hysteria2 Protocol Driver',
+      version: '1.0.0',
+      kind: 'Declarative Protocol + WASM · Linux / Windows / Android + VPS',
+      badges: [['ok', 'Mihomo ✓ · Concord ✓'], ['sky', 'WASM Sandbox']],
+      en: 'Adds Hysteria2 (QUIC + optional Salamander obfuscation) to TunHub: external servers, one-click VPS deployment via tunhub-sing-box, Mihomo/Concord YAML, and hy2:// share links.',
+      ru: 'Добавляет Hysteria2 (QUIC + обфускация Salamander) в TunHub: внешние серверы, деплой на VPS через tunhub-sing-box, сборка профилей Mihomo/Concord и ссылки hy2://.',
+      url: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/hysteria2/bundle.json',
+      mirror: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/hysteria2.bundle.json',
+      scopes: 'Proxies[] scoped · Encrypted workspace secrets · Zero FS/net/Vault in WASM'
+    },
+    {
+      id: 'tuic',
+      title: 'TUIC v5 Protocol Driver',
+      version: '1.0.0',
+      kind: 'Declarative Protocol + WASM · Linux / Windows / Android + VPS',
+      badges: [['ok', 'Mihomo ✓ · Concord ✓'], ['sky', 'WASM Sandbox']],
+      en: 'Adds TUIC v5 (QUIC with BBR/Cubic/NewReno & native/QUIC UDP relay) to TunHub: external servers, VPS deployment via tunhub-sing-box, Mihomo/Concord YAML, and tuic:// share links.',
+      ru: 'Добавляет TUIC v5 (QUIC с BBR/Cubic/NewReno и UDP relay) в TunHub: внешние серверы, деплой на VPS через tunhub-sing-box, сборка профилей Mihomo/Concord и ссылки tuic://.',
+      url: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/tuic/bundle.json',
+      mirror: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tuic.bundle.json',
+      scopes: 'Proxies[] scoped · Encrypted workspace secrets · Zero FS/net/Vault in WASM'
+    }
+  ];
+
+  let lang = 'en';
+  let timer = null;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => { el.hidden = true; }, 2400);
+  }
+  async function copy(text, label) {
+    try { await navigator.clipboard.writeText(text); toast('Copied ' + label); }
+    catch { toast(text); }
+  }
+  function render() {
+    document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset[lang]; });
+    document.getElementById('langBtn').textContent = 'Explain: ' + lang.toUpperCase();
+    document.getElementById('cards').innerHTML = PLUGINS.map((p, idx) => `
+      <article class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <h2>${p.title} <span class="muted" style="font-weight:500">v${p.version}</span></h2>
+            <div class="muted" style="font-size:0.8rem">${p.kind}</div>
+          </div>
+        </div>
+        <div class="row" style="gap:6px">${p.badges.map(([cls, txt]) => `<span class="badge ${cls}">${txt}</span>`).join('')}</div>
+        <p style="margin:0;font-size:0.88rem">${p[lang]}</p>
+        <div class="url-box" aria-label="Install URL">${p.url}</div>
+        <div class="meta">
+          <div><strong>Scopes:</strong> ${p.scopes}</div>
+        </div>
+        <div class="row" style="margin-top:auto">
+          <button class="btn primary" data-copy="${idx}">Copy Install URL</button>
+          <button class="btn tonal" data-mirror="${idx}">Copy Release Mirror</button>
+          ${p.extra ? `<a class="btn" href="${p.extra.href}">${p.extra.label}</a>` : ''}
+        </div>
+      </article>
+    `).join('');
+    document.querySelectorAll('[data-copy]').forEach(b => {
+      b.onclick = () => copy(PLUGINS[+b.dataset.copy].url, PLUGINS[+b.dataset.copy].title + ' URL');
+    });
+    document.querySelectorAll('[data-mirror]').forEach(b => {
+      b.onclick = () => copy(PLUGINS[+b.dataset.mirror].mirror, PLUGINS[+b.dataset.mirror].title + ' mirror URL');
+    });
+  }
+  document.getElementById('langBtn').onclick = () => { lang = lang === 'en' ? 'ru' : 'en'; render(); };
+  document.getElementById('themeBtn').onclick = () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light' : 'Dark';
+  };
+  render();
+})();
+</script>
+</body>
+</html>

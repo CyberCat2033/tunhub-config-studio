@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "format": "tunhub-protocol-driver",
+  "id": "tuic",
+  "version": "1.0.0",
+  "name": {
+    "en": "TUIC v5",
+    "ru": "TUIC v5"
+  },
+  "description": {
+    "en": "TUIC v5 for an existing QUIC server",
+    "ru": "TUIC v5 для готового сервера QUIC"
+  },
+  "proxyNamePrefix": "TUIC",
+  "mihomoType": "tuic",
+  "typeLabel": "TUIC",
+  "supportedCores": [
+    "mihomo",
+    "concord"
+  ],
+  "udpOnly": true,
+  "serverFields": [
+    {
+      "key": "endpoint",
+      "type": "string",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Host",
+        "ru": "Адрес сервера"
+      }
+    },
+    {
+      "key": "externalPort",
+      "type": "int",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "UDP port",
+        "ru": "Порт UDP"
+      },
+      "min": 1,
+      "max": 65535,
+      "defaultValue": 443
+    },
+    {
+      "key": "sni",
+      "type": "string",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "SNI",
+        "ru": "SNI"
+      },
+      "pattern": "^[A-Za-z0-9.-]+$"
+    },
+    {
+      "key": "alpn",
+      "type": "enum",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "ALPN",
+        "ru": "ALPN"
+      },
+      "options": [
+        "h3"
+      ],
+      "defaultValue": "h3"
+    },
+    {
+      "key": "congestion-controller",
+      "type": "enum",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Congestion control",
+        "ru": "Управление перегрузкой"
+      },
+      "options": [
+        "bbr",
+        "cubic",
+        "new_reno"
+      ],
+      "defaultValue": "bbr"
+    },
+    {
+      "key": "udp-relay-mode",
+      "type": "enum",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "UDP relay mode",
+        "ru": "Режим передачи UDP"
+      },
+      "options": [
+        "native",
+        "quic"
+      ],
+      "defaultValue": "native"
+    }
+  ],
+  "accessFields": [
+    {
+      "key": "uuid",
+      "type": "string",
+      "required": true,
+      "secret": true,
+      "label": {
+        "en": "UUID",
+        "ru": "UUID"
+      },
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    {
+      "key": "password",
+      "type": "string",
+      "required": true,
+      "secret": true,
+      "label": {
+        "en": "Password",
+        "ru": "Пароль"
+      }
+    }
+  ],
+  "proxyTemplate": {
+    "type": "tuic",
+    "server": "{{endpoint}}",
+    "port": "{{externalPort}}",
+    "password": "{{password}}",
+    "sni": "{{sni}}",
+    "alpn": [
+      "{{alpn}}"
+    ],
+    "udp": true,
+    "uuid": "{{uuid}}",
+    "congestion-controller": "{{congestion-controller}}",
+    "udp-relay-mode": "{{udp-relay-mode}}"
+  },
+  "shareLinkTemplate": "tuic://{{uuid}}:{{password}}@{{hostPort}}?sni={{sni}}&alpn={{alpn}}&congestion_control={{congestion-controller}}&udp_relay_mode={{udp-relay-mode}}#{{name}}",
+  "wasm": {
+    "abiVersion": 1,
+    "hooks": [
+      "keygen",
+      "build_uri",
+      "parse_uri",
+      "transform_fields"
+    ]
+  }
+}

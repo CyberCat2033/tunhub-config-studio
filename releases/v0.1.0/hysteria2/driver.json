@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "format": "tunhub-protocol-driver",
+  "id": "hysteria2",
+  "version": "1.0.0",
+  "name": {
+    "en": "Hysteria2",
+    "ru": "Hysteria2"
+  },
+  "description": {
+    "en": "Hysteria2 for an existing QUIC server",
+    "ru": "Hysteria2 для готового сервера QUIC"
+  },
+  "proxyNamePrefix": "Hysteria2",
+  "mihomoType": "hysteria2",
+  "typeLabel": "Hysteria2",
+  "supportedCores": [
+    "mihomo",
+    "concord"
+  ],
+  "udpOnly": true,
+  "serverFields": [
+    {
+      "key": "endpoint",
+      "type": "string",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Host",
+        "ru": "Адрес сервера"
+      }
+    },
+    {
+      "key": "externalPort",
+      "type": "int",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "UDP port",
+        "ru": "Порт UDP"
+      },
+      "min": 1,
+      "max": 65535,
+      "defaultValue": 443
+    },
+    {
+      "key": "sni",
+      "type": "string",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "SNI",
+        "ru": "SNI"
+      },
+      "pattern": "^[A-Za-z0-9.-]+$"
+    },
+    {
+      "key": "alpn",
+      "type": "enum",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "ALPN",
+        "ru": "ALPN"
+      },
+      "options": [
+        "h3"
+      ],
+      "defaultValue": "h3"
+    },
+    {
+      "key": "obfs",
+      "type": "enum",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Obfuscation",
+        "ru": "Обфускация"
+      },
+      "options": [
+        "none",
+        "salamander"
+      ],
+      "defaultValue": "none"
+    },
+    {
+      "key": "up",
+      "type": "int",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Upload (Mbps)",
+        "ru": "Отдача (Мбит/с)"
+      },
+      "min": 1,
+      "max": 100000,
+      "defaultValue": 100
+    },
+    {
+      "key": "down",
+      "type": "int",
+      "required": true,
+      "secret": false,
+      "label": {
+        "en": "Download (Mbps)",
+        "ru": "Загрузка (Мбит/с)"
+      },
+      "min": 1,
+      "max": 100000,
+      "defaultValue": 100
+    }
+  ],
+  "accessFields": [
+    {
+      "key": "password",
+      "type": "string",
+      "required": true,
+      "secret": true,
+      "label": {
+        "en": "Password",
+        "ru": "Пароль"
+      }
+    },
+    {
+      "key": "obfs-password",
+      "type": "string",
+      "required": true,
+      "secret": true,
+      "label": {
+        "en": "Obfuscation password",
+        "ru": "Пароль обфускации"
+      },
+      "visibleWhen": {
+        "field": "obfs",
+        "equals": "salamander"
+      }
+    }
+  ],
+  "proxyTemplate": {
+    "type": "hysteria2",
+    "server": "{{endpoint}}",
+    "port": "{{externalPort}}",
+    "password": "{{password}}",
+    "sni": "{{sni}}",
+    "alpn": [
+      "{{alpn}}"
+    ],
+    "udp": true,
+    "up": "{{up}} Mbps",
+    "down": "{{down}} Mbps",
+    "obfs": "{{obfs}}",
+    "obfs-password": "{{obfs-password}}"
+  },
+  "shareLinkTemplate": "hy2://{{password}}@{{hostPort}}?sni={{sni}}&alpn={{alpn}}&up={{up}}&down={{down}}&obfs={{obfs}}&obfs-password={{obfs-password}}#{{name}}",
+  "wasm": {
+    "abiVersion": 1,
+    "hooks": [
+      "keygen",
+      "build_uri",
+      "parse_uri",
+      "transform_fields"
+    ]
+  }
+}
