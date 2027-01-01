@@ -43,8 +43,10 @@ func InstallPluginManifest(execPath, pluginRootDir string) (path, digest string,
 	digest = hex.EncodeToString(hash.Sum(nil))
 	data, err := json.MarshalIndent(map[string]any{
 		"schemaVersion": 1, "format": "tunhub-plugin-manifest", "id": PluginID,
-		"name":    map[string]string{"en": "TunHub Config Studio", "ru": "Редактор конфигураций TunHub"},
-		"version": "0.1.0", "apiVersion": 1,
+		"name":        map[string]string{"en": "TunHub Config Studio", "ru": "Редактор конфигураций TunHub"},
+		"description": map[string]string{"en": "Visual base.yml config editor and Mihomo/Concord THV1 validator for TunHub.", "ru": "Визуальный редактор base.yml и валидатор Mihomo/Concord THV1 для TunHub."},
+		"repository":  "https://github.com/CyberCat2033/tunhub-config-studio",
+		"version":     "0.1.0", "apiVersion": 1,
 		"capabilities": []string{"base_template_editor"},
 		"scopes":       []string{"base_template.read", "base_template.propose", "proxy_descriptors.names_only", "ui.local_loopback"},
 		"platforms":    []string{"linux-x64"},

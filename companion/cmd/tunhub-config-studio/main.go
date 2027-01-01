@@ -29,7 +29,7 @@ func run() error {
 	dir := flag.String("tunhub-session", "", "TunHub plugin session directory")
 	install := flag.Bool("install-tunhub-plugin", false, "register this executable with TunHub")
 	noOpen := flag.Bool("no-open", false, "print URL without launching a browser")
-	app := flag.Bool("app", false, "open in Chromium app mode when available")
+	app := flag.Bool("app", false, "open in Chromium-based browser app mode when available")
 	flag.StringVar(&cfg.MihomoBin, "mihomo-bin", "", "Mihomo validator path")
 	flag.StringVar(&cfg.ConcordBin, "concord-bin", "", "Concord validator path")
 	flag.StringVar(&cfg.Listen, "listen", "", "loopback listen address (default 127.0.0.1:41937 standalone, 127.0.0.1:0 session)")
@@ -115,8 +115,11 @@ func run() error {
 func openBrowser(url string, app bool) {
 	cmd := exec.Command("xdg-open", url)
 	if app {
-		if bin, err := exec.LookPath("chromium"); err == nil {
-			cmd = exec.Command(bin, "--app="+url)
+		for _, candidate := range []string{"chromium", "google-chrome", "brave"} {
+			if bin, err := exec.LookPath(candidate); err == nil {
+				cmd = exec.Command(bin, "--app="+url)
+				break
+			}
 		}
 	}
 	if err := cmd.Start(); err != nil {

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  companion:
+    name: Go companion (vet + race tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: companion/go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  web:
+    name: Web app (compiler bridge + typecheck + test + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Compile Dart compiler bridge
+        run: |
+          (cd compiler-bridge && dart pub get)
+          mkdir -p web/public
+          dart compile js -O2 --no-source-maps -o web/public/tunhub-compiler.js compiler-bridge/web/worker.dart
+          mv web/public/tunhub-compiler.js.deps compiler-bridge/.dart_tool/
+      - name: Typecheck, test, and build web app
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
