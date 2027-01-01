@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "format": "tunhub-plugins-index",
+  "repository": "https://github.com/CyberCat2033/tunhub-config-studio",
+  "webStudioUrl": "https://cybercat2033.github.io/tunhub-config-studio/",
+  "releaseTag": "v0.2.0",
+  "plugins": [
+    {
+      "id": "tunhub-config-studio",
+      "pluginKind": "desktop_companion",
+      "version": "0.2.0",
+      "releaseSeq": 9,
+      "name": {
+        "en": "TunHub Config Studio",
+        "ru": "TunHub Config Studio"
+      },
+      "description": {
+        "en": "Visual base.yml traffic-lane editor, route tracer, animated explainers, and Mihomo/Concord THV1 validator.",
+        "ru": "Визуальный редактор base.yml, трассировщик доменов, анимированные объяснения и проверка Mihomo/Concord THV1."
+      },
+      "repository": "https://github.com/CyberCat2033/tunhub-config-studio",
+      "bundleUrl": "https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.2.0/tunhub-config-studio.bundle.json",
+      "mirrorUrl": "https://cybercat2033.github.io/tunhub-config-studio/releases/v0.2.0/tunhub-config-studio.bundle.json",
+      "platforms": [
+        "linux-x64"
+      ],
+      "capabilities": [
+        "base_template_editor"
+      ],
+      "scopes": [
+        "base_template.read",
+        "base_template.propose",
+        "proxy_descriptors.names_only",
+        "ui.local_loopback"
+      ],
+      "signed": true,
+      "keyId": "cybercat-studio-v1",
+      "keySha256": "84bed439039a56788b08f022ef0fbfe8986df01c37ba0a8591776f74477cbaef"
+    },
+    {
+      "id": "hysteria2",
+      "pluginKind": "protocol_pack",
+      "version": "1.1.0",
+      "name": {
+        "en": "Hysteria2 Protocol Driver",
+        "ru": "Драйвер протокола Hysteria2"
+      },
+      "description": {
+        "en": "Adds Hysteria2 (QUIC + optional Salamander obfuscation) to TunHub.",
+        "ru": "Добавляет Hysteria2 (QUIC + обфускация Salamander) в TunHub."
+      },
+      "bundleUrl": "https://github.com/CyberCat2033/tunhub-plugin-hysteria2/releases/download/v1.1.0/bundle.json",
+      "repository": "https://github.com/CyberCat2033/tunhub-plugin-hysteria2"
+    },
+    {
+      "id": "tuic",
+      "pluginKind": "protocol_pack",
+      "version": "1.0.0",
+      "name": {
+        "en": "TUIC v5 Protocol Driver",
+        "ru": "Драйвер протокола TUIC v5"
+      },
+      "description": {
+        "en": "Adds TUIC v5 (QUIC with BBR/Cubic/NewReno & native/QUIC UDP relay) to TunHub.",
+        "ru": "Добавляет TUIC v5 (QUIC с BBR/Cubic/NewReno и UDP relay) в TunHub."
+      },
+      "bundleUrl": "https://github.com/CyberCat2033/tunhub-plugin-tuic/releases/download/v1.0.0/bundle.json",
+      "repository": "https://github.com/CyberCat2033/tunhub-plugin-tuic"
+    }
+  ]
+}
