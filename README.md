@@ -11,7 +11,7 @@ Visual `base.yml` configuration editor, traffic-lane designer, route tracer, and
 1. Open **TunHub → Settings → Plugins → Install from URL**.
 2. Paste the version-pinned bundle URL:
    ```text
-   https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tunhub-config-studio.bundle.json
+   https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.2.0/tunhub-config-studio.bundle.json
    ```
 3. Verify the Ed25519 signing identity before approving:
    - **Key ID:** `cybercat-studio-v1`

@@ -108,7 +108,7 @@ func TestManifest(t *testing.T) {
  "name":{"en":"TunHub Config Studio","ru":"Редактор конфигураций TunHub"},
  "description":{"en":"Visual base.yml config editor and Mihomo/Concord THV1 validator for TunHub.","ru":"Визуальный редактор base.yml и валидатор Mihomo/Concord THV1 для TunHub."},
  "repository":"https://github.com/CyberCat2033/tunhub-config-studio",
- "version":"0.1.0","apiVersion":1,"capabilities":["base_template_editor"],
+ "version":"0.2.0","apiVersion":1,"capabilities":["base_template_editor"],
  "scopes":["base_template.read","base_template.propose","proxy_descriptors.names_only","ui.local_loopback"],
  "platforms":["linux-x64"],"executable":{"path":%q,"expectedSha256":%q},
  "launchArgs":["--tunhub-session","{sessionDir}"]}`, bin, wantHash), &want))

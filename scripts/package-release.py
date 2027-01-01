@@ -39,20 +39,19 @@ SCOPES = [
 PLATFORMS = ["linux-x64"]
 LAUNCH_ARGS = ["--tunhub-session", "{sessionDir}"]
 
-# Existing v0.1.0 protocol pack entries mirrored on plugins.html.
+# Standalone signed protocol pack repositories listed on plugins.html.
 STATIC_HUB_PLUGINS: List[Dict[str, Any]] = [
     {
         "id": "hysteria2",
         "pluginKind": "protocol_pack",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "name": {"en": "Hysteria2 Protocol Driver", "ru": "Драйвер протокола Hysteria2"},
         "description": {
             "en": "Adds Hysteria2 (QUIC + optional Salamander obfuscation) to TunHub.",
             "ru": "Добавляет Hysteria2 (QUIC + обфускация Salamander) в TunHub.",
         },
-        "bundleUrl": f"{PAGES_URL}/releases/v0.1.0/hysteria2/bundle.json",
-        "mirrorUrl": f"{REPO_URL}/releases/download/v0.1.0/hysteria2.bundle.json",
-        "repository": REPO_URL,
+        "bundleUrl": "https://github.com/CyberCat2033/tunhub-plugin-hysteria2/releases/download/v1.1.0/bundle.json",
+        "repository": "https://github.com/CyberCat2033/tunhub-plugin-hysteria2",
     },
     {
         "id": "tuic",
@@ -63,9 +62,8 @@ STATIC_HUB_PLUGINS: List[Dict[str, Any]] = [
             "en": "Adds TUIC v5 (QUIC with BBR/Cubic/NewReno & native/QUIC UDP relay) to TunHub.",
             "ru": "Добавляет TUIC v5 (QUIC с BBR/Cubic/NewReno и UDP relay) в TunHub.",
         },
-        "bundleUrl": f"{PAGES_URL}/releases/v0.1.0/tuic/bundle.json",
-        "mirrorUrl": f"{REPO_URL}/releases/download/v0.1.0/tuic.bundle.json",
-        "repository": REPO_URL,
+        "bundleUrl": "https://github.com/CyberCat2033/tunhub-plugin-tuic/releases/download/v1.0.0/bundle.json",
+        "repository": "https://github.com/CyberCat2033/tunhub-plugin-tuic",
     },
 ]
 
@@ -165,6 +163,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--key-id", default="cybercat-studio-v1", help="Ed25519 key ID")
     p.add_argument("--key-file", type=Path, help="Optional PKCS#8 PEM private key path (or use TUNHUB_PLUGIN_SIGNING_KEY)")
     p.add_argument("--repo-url", default=REPO_URL, help="Repository URL")
+    p.add_argument("--repository", help="Optional repository URL to embed in bundle.json payload")
     p.add_argument("--pages-url", default=PAGES_URL, help="GitHub Pages base URL")
     return p.parse_args()
 
@@ -210,10 +209,11 @@ def main() -> None:
         "platforms": PLATFORMS,
         "pluginKind": "desktop_companion",
         "releaseSeq": args.release_seq,
-        "repository": args.repo_url.rstrip("/"),
         "scopes": SCOPES,
         "version": version,
     }
+    if args.repository:
+        payload["repository"] = args.repository.rstrip("/")
     payload_bytes = canonical_json(payload)
 
     envelope: Dict[str, Any] = {

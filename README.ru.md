@@ -11,7 +11,7 @@
 1. Открой **TunHub → Настройки → Плагины → Установить по URL**.
 2. Вставь ссылку на бандл нужного релиза:
    ```text
-   https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tunhub-config-studio.bundle.json
+   https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.2.0/tunhub-config-studio.bundle.json
    ```
 3. Сверь ключ подписи Ed25519 перед подтверждением:
    - **Key ID:** `cybercat-studio-v1`

@@ -1,5 +1,5 @@
 export const Mark = () => (
-<svg aria-hidden="true" viewBox="0 0 108 108">
+<svg aria-hidden="true" viewBox="19.3 20.5 68 68">
 <path fill="var(--s2)" d="M0 0 H108 V108 H0 Z"/>
 <g transform="translate(12.5 13.5) scale(.75)">
 <path d="M28.35 34.4 A32.5 32.5 0 0 1 62.39 21.35 L60.32 23.98 A29.5 29.5 0 0 0 32.1 34.4 Z" fill="var(--primary)"/>

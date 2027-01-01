@@ -38,14 +38,27 @@ jobs:
 
       - name: Resolve release tag and sequence
         id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TUNHUB_PLUGIN_SIGNING_KEY: ${{ secrets.TUNHUB_PLUGIN_SIGNING_KEY }}
         run: |
           tag="${{ github.event.inputs.tag || github.ref_name }}"
           if [[ "$tag" != v* ]]; then
             tag="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
           fi
           seq="$(git rev-list --count HEAD)"
+          release_exists=false
+          if gh release view "$tag" >/dev/null 2>&1; then
+            release_exists=true
+          fi
+          has_key=false
+          if [[ -n "${TUNHUB_PLUGIN_SIGNING_KEY//[[:space:]]/}" ]]; then
+            has_key=true
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "seq=$seq" >> "$GITHUB_OUTPUT"
+          echo "release_exists=$release_exists" >> "$GITHUB_OUTPUT"
+          echo "has_key=$has_key" >> "$GITHUB_OUTPUT"
 
       - name: Compile Dart compiler bridge
         run: |
@@ -76,12 +89,36 @@ jobs:
             --release-seq "${{ steps.meta.outputs.seq }}"
 
       - name: Stage bundle copy for Pages mirror
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p "web/dist/releases/${{ steps.meta.outputs.tag }}"
-          cp dist-release/tunhub-config-studio.bundle.json "web/dist/releases/${{ steps.meta.outputs.tag }}/"
+          tag="${{ steps.meta.outputs.tag }}"
+          mkdir -p "web/dist/releases/$tag"
+          if [[ "${{ steps.meta.outputs.has_key }}" == "true" || "${{ steps.meta.outputs.release_exists }}" != "true" ]]; then
+            cp dist-release/tunhub-config-studio.bundle.json "web/dist/releases/$tag/"
+          else
+            # Preserve the existing signed release bundle instead of overwriting it with an unsigned copy.
+            gh release download "$tag" -p "tunhub-config-studio.bundle.json" -D "web/dist/releases/$tag" --clobber
+            python3 - "$tag" <<'PY'
+          import base64, hashlib, json, sys
+          from pathlib import Path
+          tag = sys.argv[1]
+          bundle = json.loads(Path(f"web/dist/releases/{tag}/tunhub-config-studio.bundle.json").read_text())
+          sigs = bundle.get("signatures") or []
+          if sigs:
+              idx_path = Path("web/dist/plugins-index.json")
+              idx = json.loads(idx_path.read_text())
+              entry = idx["plugins"][0]
+              entry["signed"] = True
+              entry["keyId"] = sigs[0]["keyId"]
+              pub = sigs[0]["pubKey"]
+              entry["keySha256"] = hashlib.sha256(base64.urlsafe_b64decode(pub + "=" * (-len(pub) % 4))).hexdigest()
+              idx_path.write_text(json.dumps(idx, indent=2, ensure_ascii=False) + "\n")
+          PY
+          fi
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && (steps.meta.outputs.has_key == 'true' || steps.meta.outputs.release_exists != 'true')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}

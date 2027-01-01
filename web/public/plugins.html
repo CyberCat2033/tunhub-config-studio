@@ -91,7 +91,7 @@
 <header class="hero">
   <div class="row">
     <div>
-      <h1>TunHub Plugins Hub · v0.1.0</h1>
+      <h1>TunHub Plugins Hub · v0.2.0</h1>
       <p data-en="Signed Ed25519 v2 bundles ready to paste into TunHub → Settings → Plugins → Install from URL."
          data-ru="Подписанные Ed25519 v2-бандлы — скопируй любую ссылку и вставь в TunHub → Настройки → Плагины → Установить по URL.">
         Signed Ed25519 v2 bundles ready to paste into TunHub → Settings → Plugins → Install from URL.
@@ -116,7 +116,7 @@
   <div class="step">
     <strong>1. Copy immutable URL</strong>
     <span class="muted" data-en="Pick a plugin card above and click Copy Install URL. Every bundle is version-pinned (no floating main branch)."
-          data-ru="Выбери карточку выше и нажми Copy Install URL. Все ссылки привязаны к неизменяемому релизу v0.1.0.">
+          data-ru="Выбери карточку выше и нажми Copy Install URL. Все ссылки привязаны к неизменяемым релизам (без плавающей ветки main).">
       Pick a plugin card above and click Copy Install URL. Every bundle is version-pinned (no floating main branch).
     </span>
   </div>
@@ -144,26 +144,25 @@
     {
       id: 'tunhub-config-studio',
       title: 'TunHub Config Studio',
-      version: '0.1.0',
+      version: '0.2.0',
       kind: 'Desktop Companion · Linux x64',
       badges: [['sky', 'Desktop Tool'], ['ok', 'Ed25519 Signed']],
       en: 'Visual base.yml traffic-lane editor, route tracer, animated explainers, and Mihomo/Concord THV1 validator. Opens directly from TunHub template settings.',
       ru: 'Визуальный no-code редактор base.yml, трассировщик доменов, анимированные объяснения и проверка через Mihomo/Concord THV1. Запускается прямо из настроек шаблона TunHub.',
-      url: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tunhub-config-studio.bundle.json',
-      mirror: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/tunhub-config-studio.bundle.json',
+      url: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.2.0/tunhub-config-studio.bundle.json',
+      mirror: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.2.0/tunhub-config-studio.bundle.json',
       scopes: 'base_template.read · base_template.propose · proxy_descriptors.names_only · ui.local_loopback',
       extra: { label: 'Open Online', href: './' }
     },
     {
       id: 'hysteria2',
       title: 'Hysteria2 Protocol Driver',
-      version: '1.0.0',
+      version: '1.1.0',
       kind: 'Declarative Protocol + WASM · Linux / Windows / Android + VPS',
       badges: [['ok', 'Mihomo ✓ · Concord ✓'], ['sky', 'WASM Sandbox']],
       en: 'Adds Hysteria2 (QUIC + optional Salamander obfuscation) to TunHub: external servers, one-click VPS deployment via tunhub-sing-box, Mihomo/Concord YAML, and hy2:// share links.',
       ru: 'Добавляет Hysteria2 (QUIC + обфускация Salamander) в TunHub: внешние серверы, деплой на VPS через tunhub-sing-box, сборка профилей Mihomo/Concord и ссылки hy2://.',
-      url: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/hysteria2/bundle.json',
-      mirror: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/hysteria2.bundle.json',
+      url: 'https://github.com/CyberCat2033/tunhub-plugin-hysteria2/releases/download/v1.1.0/bundle.json',
       scopes: 'Proxies[] scoped · Encrypted workspace secrets · Zero FS/net/Vault in WASM'
     },
     {
@@ -174,8 +173,7 @@
       badges: [['ok', 'Mihomo ✓ · Concord ✓'], ['sky', 'WASM Sandbox']],
       en: 'Adds TUIC v5 (QUIC with BBR/Cubic/NewReno & native/QUIC UDP relay) to TunHub: external servers, VPS deployment via tunhub-sing-box, Mihomo/Concord YAML, and tuic:// share links.',
       ru: 'Добавляет TUIC v5 (QUIC с BBR/Cubic/NewReno и UDP relay) в TunHub: внешние серверы, деплой на VPS через tunhub-sing-box, сборка профилей Mihomo/Concord и ссылки tuic://.',
-      url: 'https://cybercat2033.github.io/tunhub-config-studio/releases/v0.1.0/tuic/bundle.json',
-      mirror: 'https://github.com/CyberCat2033/tunhub-config-studio/releases/download/v0.1.0/tuic.bundle.json',
+      url: 'https://github.com/CyberCat2033/tunhub-plugin-tuic/releases/download/v1.0.0/bundle.json',
       scopes: 'Proxies[] scoped · Encrypted workspace secrets · Zero FS/net/Vault in WASM'
     }
   ];
@@ -211,7 +209,7 @@
         </div>
         <div class="row" style="margin-top:auto">
           <button class="btn primary" data-copy="${idx}">Copy Install URL</button>
-          <button class="btn tonal" data-mirror="${idx}">Copy Release Mirror</button>
+          ${p.mirror ? `<button class="btn tonal" data-mirror="${idx}">Copy Release Mirror</button>` : ''}
           ${p.extra ? `<a class="btn" href="${p.extra.href}">${p.extra.label}</a>` : ''}
         </div>
       </article>

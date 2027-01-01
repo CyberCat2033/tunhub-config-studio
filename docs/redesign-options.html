@@ -1,0 +1,2796 @@
+<!doctype html>
+<html lang="ru" data-theme="dark" data-palette="tunhub">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data: blob:; base-uri 'none'; form-action 'none'">
+<title>TunHub Config Studio · Редизайн интерфейса</title>
+<header id="ui-bar">
+  <strong>TunHub Config Studio · Редизайн интерфейса</strong>
+  <div role="group" aria-label="Варианты">
+    <button data-key="A" data-note="IDE-lite студия: левая навигация (сжимается в иконки на 960px), единый поиск/трейсер сверху с мгновенным вердиктом, 3 дорожки + выделенный блок Unmatched traffic и немодальный ресайз-инспектор YAML/Diff справа.">A · Studio <span>Рекомендую</span></button>
+    <button data-key="B" data-note="Рабочий стол для частой отладки маршрутов: верхние вкладки на всю ширину, постоянная 44px полоса трассировки (Mihomo vs Concord), отчёт «Run checks» и раскрываемый ящик Simulation с картой трафика.">B · Workbench</button>
+    <button data-key="C" data-note="Спокойный редактор без канбана: компактный список сервисов с прямым переключателем Direct / Smart VPN / Block и закрытой по умолчанию нижней панелью DevTools (Route Lab, YAML, Diagnostics, Guides).">C · Essentials</button>
+  </div>
+  <button data-light="Светлая" data-dark="Тёмная"></button>
+</header>
+<p id="ui-note" lang="ru" aria-live="polite"></p>
+<main>
+<style>
+/* Unlayered overrides above @layer ui-review */
+body {
+  max-width: 1580px;
+  padding: clamp(12px, 1.8vw, 22px);
+  font-family: "Adwaita Sans", "Open Sans", "Inter", "Roboto", system-ui, sans-serif;
+}
+#ui-bar { margin-bottom: 10px; }
+#ui-note { margin-bottom: 12px; max-width: 112ch; line-height: 1.55; }
+
+/* Review-chrome preview toolbar (outside the app window) */
+.preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.preview-controls .pc-label {
+  font-size: 12px;
+  font-weight: 640;
+  color: var(--muted);
+}
+.preview-controls .pc-seg {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.preview-controls .pc-seg button {
+  padding: 4px 10px;
+  font-size: 12.5px;
+  border-radius: 7px;
+  background: transparent;
+}
+.preview-controls .pc-seg button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+/* App Frame Container (supports Full Desktop and 960px Hyprland half-screen simulation) */
+.frame-stage {
+  display: flex;
+  justify-content: center;
+  transition: max-width 200ms ease;
+}
+.frame-stage.tiled-960 .studio-shell {
+  width: 960px;
+  max-width: 100%;
+}
+
+.studio-shell {
+  --s0: #130e0f;
+  --s1: #1a1314;
+  --s2: #221a1b;
+  --s3: #2c2224;
+  --s4: #382b2e;
+  --hairline: rgba(245, 237, 237, 0.09);
+  --hairline-strong: rgba(245, 237, 237, 0.16);
+  --text: #f5eded;
+  --muted: #bfa9ac;
+  --faint: #8e787c;
+  --primary: #f7b7ba;
+  --on-primary: #3b171b;
+  --pri-soft: rgba(247, 183, 186, 0.14);
+  --pri-med: rgba(247, 183, 186, 0.24);
+  --sage: #84d9a6;
+  --sage-soft: rgba(132, 217, 166, 0.14);
+  --rose: #f7b7ba;
+  --rose-soft: rgba(247, 183, 186, 0.14);
+  --coral: #ff948b;
+  --coral-soft: rgba(255, 148, 139, 0.14);
+  --amber: #f8ca72;
+  --amber-soft: rgba(248, 202, 114, 0.15);
+  --sky: #9ed0ff;
+  --sky-soft: rgba(158, 208, 255, 0.14);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --shadow-pop: 0 20px 50px rgba(0, 0, 0, 0.56);
+
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  height: min(810px, calc(100vh - 185px));
+  min-height: 620px;
+  background: var(--s0);
+  color: var(--text);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px -26px rgba(0, 0, 0, 0.58);
+  font-size: 14px;
+  line-height: 1.48;
+  container-type: inline-size;
+}
+:root[data-theme="light"] .studio-shell {
+  --s0: #fcf7f7;
+  --s1: #f5eded;
+  --s2: #ffffff;
+  --s3: #f0e3e5;
+  --s4: #e6d4d7;
+  --hairline: rgba(39, 24, 25, 0.09);
+  --hairline-strong: rgba(39, 24, 25, 0.17);
+  --text: #241618;
+  --muted: #624d51;
+  --faint: #846d71;
+  --primary: #8e4a53;
+  --on-primary: #ffffff;
+  --pri-soft: rgba(142, 74, 83, 0.11);
+  --pri-med: rgba(142, 74, 83, 0.21);
+  --sage: #1c6a40;
+  --sage-soft: rgba(28, 106, 64, 0.12);
+  --rose: #8e4a53;
+  --rose-soft: rgba(142, 74, 83, 0.12);
+  --coral: #b3261e;
+  --coral-soft: rgba(179, 38, 30, 0.11);
+  --amber: #8a5300;
+  --amber-soft: rgba(138, 83, 0, 0.13);
+  --sky: #0d5a94;
+  --sky-soft: rgba(13, 90, 148, 0.12);
+  --shadow-pop: 0 18px 42px rgba(36, 22, 24, 0.16);
+  box-shadow: 0 22px 54px -26px rgba(36, 22, 24, 0.22);
+}
+
+.studio-shell *, .studio-shell *::before, .studio-shell *::after { box-sizing: border-box; }
+.studio-shell h1, .studio-shell h2, .studio-shell h3, .studio-shell p { margin: 0; }
+.studio-shell code, .studio-shell pre, .mono { font-family: var(--mono); }
+
+.studio-shell button,
+.studio-shell input,
+.studio-shell select,
+.studio-shell textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+.studio-shell button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.studio-shell button:hover:not(:disabled) { background: var(--s3); }
+.studio-shell button:active:not(:disabled) { transform: scale(0.98); }
+.studio-shell button:disabled { opacity: 0.36; cursor: default; }
+.studio-shell button svg { width: 15px; height: 15px; flex: none; stroke-width: 1.85; }
+.studio-shell button.btn-subtle { background: var(--s2); border-color: var(--hairline); }
+.studio-shell button.btn-subtle:hover:not(:disabled) { background: var(--s3); border-color: var(--hairline-strong); }
+.studio-shell button.btn-primary { background: var(--primary); color: var(--on-primary); font-weight: 640; }
+.studio-shell button.btn-primary:hover:not(:disabled) { filter: brightness(1.06); background: var(--primary); }
+.studio-shell button.btn-tonal { background: var(--pri-soft); color: var(--primary); }
+.studio-shell button.btn-tonal:hover:not(:disabled) { background: var(--pri-med); }
+.studio-shell button.btn-warn { background: var(--amber-soft); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.studio-shell button.btn-icon { width: 32px; height: 32px; padding: 0; }
+.studio-shell button.is-active,
+.studio-shell button[aria-pressed="true"] { background: var(--pri-soft); color: var(--primary); }
+
+.studio-shell input:not([type="checkbox"]),
+.studio-shell select,
+.studio-shell textarea {
+  background: var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 13px;
+  min-height: 32px;
+  outline: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.studio-shell input:not([type="checkbox"]):focus,
+.studio-shell select:focus,
+.studio-shell textarea:focus { border-color: var(--primary); background: var(--s1); }
+.studio-shell select { cursor: pointer; padding-right: 22px; }
+
+/* Connected TunHub Session Ribbon */
+.session-ribbon {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 14px;
+  background: color-mix(in srgb, var(--sky-soft) 72%, var(--s1));
+  border-bottom: 1px solid color-mix(in srgb, var(--sky) 28%, var(--hairline));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.session-ribbon strong { color: var(--sky); font-weight: 650; }
+
+/* Top App Bar (single 48px row) */
+.s-topbar {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  background: var(--s1);
+  border-bottom: 1px solid var(--hairline);
+}
+.s-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 680;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  flex: none;
+}
+.s-brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--s2);
+  border: 1px solid var(--hairline);
+  flex: none;
+}
+.s-brand-mark svg { width: 28px; height: 28px; }
+.doc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--s0);
+  border: 1px solid var(--hairline);
+}
+.s-sep { width: 1px; height: 18px; background: var(--hairline-strong); flex: none; margin: 0 2px; }
+.s-spacer { margin-inline-start: auto; }
+.s-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.s-row-nowrap { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+
+.s-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--s2);
+  color: var(--muted);
+}
+.s-pill.sage { background: var(--sage-soft); color: var(--sage); }
+.s-pill.rose { background: var(--rose-soft); color: var(--rose); }
+.s-pill.coral { background: var(--coral-soft); color: var(--coral); }
+.s-pill.amber { background: var(--amber-soft); color: var(--amber); }
+.s-pill.sky { background: var(--sky-soft); color: var(--sky); }
+.s-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.s-dot.sage { background: var(--sage); }
+.s-dot.rose { background: var(--rose); }
+.s-dot.coral { background: var(--coral); }
+.s-dot.amber { background: var(--amber); }
+.s-dot.sky { background: var(--sky); }
+
+/* Omnibar (Variant A single unified trace entry point) */
+.omnibar-wrap {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 390px;
+  margin-inline: auto;
+}
+.omnibar {
+  width: 100%;
+  height: 32px;
+  padding: 0 62px 0 30px !important;
+  border-radius: 9px !important;
+  background: var(--s0) !important;
+  border: 1px solid var(--hairline-strong) !important;
+  font-size: 13px !important;
+}
+.omnibar-ic {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.omnibar-btn {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+}
+.trace-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 360px;
+  width: 100%;
+  z-index: 42;
+  background: var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Variant A body: Left Rail + Center + Resizer + Right Inspector */
+.a-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.a-rail {
+  width: 196px;
+  flex: none;
+  background: var(--s1);
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 8px;
+  gap: 2px;
+  transition: width 160ms ease;
+}
+.a-rail.collapsed { width: 54px; padding: 10px 6px; }
+.a-rail.collapsed .nav-label,
+.a-rail.collapsed .nav-badge,
+.a-rail.collapsed .rail-head,
+.a-rail.collapsed .rail-core-full { display: none; }
+.a-rail:not(.collapsed) .rail-core-mini { display: none; }
+.rail-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 10px 10px 4px;
+}
+.rail-head:first-child { padding-top: 2px; }
+.nav-item {
+  width: 100%;
+  justify-content: flex-start !important;
+  padding: 7px 10px !important;
+  border-radius: 9px !important;
+  color: var(--muted) !important;
+  font-weight: 540 !important;
+  gap: 9px !important;
+}
+.a-rail.collapsed .nav-item { justify-content: center !important; padding: 8px 0 !important; }
+.nav-item:hover { background: var(--s2) !important; color: var(--text) !important; }
+.nav-item.is-active { background: var(--pri-soft) !important; color: var(--primary) !important; font-weight: 640 !important; }
+.nav-badge {
+  margin-inline-start: auto;
+  font-size: 11.5px;
+  font-weight: 640;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--s3);
+  color: var(--muted);
+}
+.nav-item.is-active .nav-badge { background: var(--pri-med); color: var(--primary); }
+.nav-badge.warn { background: var(--amber-soft); color: var(--amber); }
+.rail-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seg-core {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--s0);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+}
+.seg-core button {
+  padding: 4px 4px !important;
+  font-size: 11.5px !important;
+  border-radius: 6px !important;
+  color: var(--muted) !important;
+}
+.seg-core button.is-active { background: var(--s3) !important; color: var(--text) !important; }
+
+/* Container-width responsive adaptation (works live with 960px toggle!) */
+@container (max-width: 1160px) {
+  .a-rail:not(.force-open) { width: 54px; padding: 10px 6px; }
+  .a-rail:not(.force-open) .nav-label,
+  .a-rail:not(.force-open) .nav-badge,
+  .a-rail:not(.force-open) .rail-head,
+  .a-rail:not(.force-open) .rail-core-full { display: none; }
+  .a-rail:not(.force-open) .rail-core-mini { display: flex; }
+  .a-rail:not(.force-open) .nav-item { justify-content: center !important; padding: 8px 0 !important; }
+  .doc-status { display: none; }
+}
+@container (max-width: 980px) {
+  .lanes-grid.with-insp { grid-template-columns: 1fr; }
+}
+
+/* Workspace main surface */
+.ws-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--s0);
+}
+.ws-subbar {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: color-mix(in srgb, var(--s1) 45%, var(--s0));
+}
+.ws-title { font-size: 14.5px; font-weight: 660; letter-spacing: -0.01em; }
+.ws-sub { font-size: 12.5px; color: var(--muted); }
+.ws-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.seg {
+  display: inline-flex;
+  background: var(--s2);
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg button {
+  padding: 4px 10px !important;
+  font-size: 12.5px !important;
+  border-radius: 7px !important;
+  color: var(--muted);
+}
+.seg button.is-active { background: var(--pri-soft); color: var(--primary); }
+
+/* Resizers & Right Inspector */
+.resizer-v {
+  width: 5px;
+  flex: none;
+  cursor: col-resize;
+  background: transparent;
+  border-left: 1px solid var(--hairline);
+  transition: background 140ms ease;
+}
+.resizer-v:hover, .resizer-v.dragging { background: var(--pri-med); }
+.resizer-h {
+  height: 5px;
+  flex: none;
+  cursor: row-resize;
+  background: transparent;
+  border-top: 1px solid var(--hairline-strong);
+  transition: background 140ms ease;
+}
+.resizer-h:hover, .resizer-h.dragging { background: var(--pri-med); }
+
+.s-inspector {
+  flex: none;
+  background: var(--s1);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.insp-head {
+  height: 44px;
+  flex: none;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.insp-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Quick Add & Routing Lanes */
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+}
+.quick-add input { flex: 1 1 180px; background: var(--s0) !important; }
+.lanes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.lane-col {
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 190px;
+}
+.lane-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 3px 7px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+  font-weight: 660;
+}
+.lane-cnt {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--faint);
+  font-weight: 600;
+}
+.svc-card {
+  background: var(--s2);
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.svc-card:hover { background: var(--s3); border-color: var(--hairline-strong); }
+.svc-card.is-sel { border-color: var(--primary); background: color-mix(in srgb, var(--pri-soft) 45%, var(--s2)); }
+.svc-top { display: flex; align-items: center; gap: 6px; }
+.svc-title { font-weight: 620; font-size: 13.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.svc-foot { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+.lane-select {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 20px 0 8px !important;
+  font-size: 12px !important;
+  border-radius: 7px !important;
+  background: var(--s1) !important;
+}
+.svc-line {
+  margin-inline-start: auto;
+  font-family: var(--mono);
+  font-size: 12px !important;
+  color: var(--faint) !important;
+  padding: 2px 6px !important;
+}
+.svc-line:hover { color: var(--primary) !important; }
+.ghost-add {
+  border: 1px dashed var(--hairline-strong) !important;
+  color: var(--muted) !important;
+  padding: 9px !important;
+  border-radius: 9px !important;
+  justify-content: center;
+}
+.ghost-add:hover { border-color: var(--coral) !important; color: var(--coral) !important; background: var(--coral-soft) !important; }
+
+/* Dedicated Unmatched Traffic (MATCH) Footer Row */
+.catchall-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+}
+.catchall-row strong { font-size: 13.5px; }
+.catchall-row span.muted-desc { font-size: 12.5px; color: var(--muted); }
+
+/* Variant C Essentials: Compact Searchable Service List */
+.essentials-list {
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.ess-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.ess-row:last-child { border-bottom: 0; }
+.ess-row:hover { background: color-mix(in srgb, var(--s2) 65%, transparent); }
+.ess-row.is-sel { background: var(--pri-soft); }
+.ess-info { flex: 1; min-width: 0; }
+.ess-title { font-weight: 620; font-size: 13.8px; display: flex; align-items: center; gap: 7px; }
+.ess-desc { font-size: 12.2px; color: var(--muted); margin-top: 1px; }
+.dest-seg {
+  display: inline-flex;
+  background: var(--s0);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+  flex: none;
+}
+.dest-seg button {
+  padding: 3px 9px !important;
+  font-size: 12px !important;
+  border-radius: 6px !important;
+  color: var(--muted);
+}
+.dest-seg button.sel-direct { background: var(--sage-soft); color: var(--sage); }
+.dest-seg button.sel-vpn { background: var(--rose-soft); color: var(--rose); }
+.dest-seg button.sel-block { background: var(--coral-soft); color: var(--coral); }
+
+/* Ordered Rules Table */
+.rule-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  overflow: hidden;
+  font-size: 12.8px;
+}
+.rule-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  background: var(--s2);
+  border-bottom: 1px solid var(--hairline);
+}
+.rule-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+.rule-table tr:last-child td { border-bottom: 0; }
+.rule-table tbody tr { cursor: pointer; }
+.rule-table tbody tr:hover { background: var(--s2); }
+.rule-table tbody tr.is-sel { background: var(--pri-soft); }
+
+/* Protection & Settings Rows */
+.settings-group {
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.settings-group-head {
+  padding: 8px 14px;
+  background: var(--s2);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 660;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.setting-row:last-child { border-bottom: 0; }
+.setting-row:hover { background: color-mix(in srgb, var(--s2) 55%, transparent); }
+.setting-row.warn-row { background: color-mix(in srgb, var(--amber-soft) 50%, var(--s1)); }
+.setting-info { flex: 1; min-width: 0; }
+.setting-name { font-weight: 620; font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.setting-desc { font-size: 12.2px; color: var(--muted); margin-top: 2px; }
+.setting-ctrl { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* M3 Switch */
+.sw-btn {
+  width: 40px;
+  height: 22px;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: var(--s3) !important;
+  border: 1.5px solid var(--hairline-strong) !important;
+  position: relative;
+  flex: none;
+}
+.sw-btn::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 170ms cubic-bezier(0.34, 1.48, 0.64, 1), background 140ms ease;
+}
+.sw-btn[aria-checked="true"] { background: var(--primary) !important; border-color: var(--primary) !important; }
+.sw-btn[aria-checked="true"]::after { transform: translateX(17px); background: var(--on-primary); }
+
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+.card-clean {
+  background: var(--s1);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.field label { font-weight: 580; }
+
+/* Simulation Sandbox Box — visually distinct from real config! */
+.sim-box {
+  background: color-mix(in srgb, var(--sky-soft) 35%, var(--s1));
+  border: 1px dashed color-mix(in srgb, var(--sky) 45%, var(--hairline));
+  border-radius: 11px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Editable YAML & Diff Inspector */
+.yaml-toolbar {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.yaml-draft-banner {
+  padding: 7px 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-bottom: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.yaml-code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.58;
+  background: var(--s0);
+}
+.yaml-edit-area {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 10px 12px !important;
+  background: var(--s0) !important;
+  font-family: var(--mono) !important;
+  font-size: 12px !important;
+  line-height: 1.58 !important;
+}
+.y-line { display: flex; padding: 0 12px 0 0; cursor: pointer; white-space: pre; }
+.y-line:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.y-line.is-hl { background: var(--pri-soft); }
+.y-line.is-add { background: var(--sage-soft); }
+.y-line.is-rem { background: var(--coral-soft); opacity: 0.85; }
+.y-num { width: 38px; flex: none; text-align: right; padding-right: 10px; color: var(--faint); user-select: none; }
+.y-k { color: var(--primary); font-weight: 600; }
+.y-s { color: var(--sage); }
+.y-v { color: var(--sky); }
+.y-w { color: var(--amber); font-weight: 600; }
+
+/* Redesigned Highway SVG */
+.hw-svg { width: 100%; height: auto; max-height: 195px; display: block; }
+.hw-wire { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: 0.25; transition: opacity 200ms ease; }
+.hw-wire.direct { stroke: var(--sage); }
+.hw-wire.vpn { stroke: var(--rose); }
+.hw-wire.block { stroke: var(--coral); stroke-dasharray: 5 5; }
+.hw-wire.leak { stroke: var(--amber); stroke-dasharray: 7 4; opacity: 0.95; stroke-width: 3.2; }
+.hw-wire.hot { opacity: 0.95; stroke-width: 3.2; }
+.hw-node { fill: var(--s2); stroke: var(--hairline-strong); stroke-width: 1.25; }
+.hw-node.direct { fill: color-mix(in srgb, var(--sage-soft) 80%, var(--s2)); stroke: color-mix(in srgb, var(--sage) 55%, transparent); }
+.hw-node.vpn { fill: color-mix(in srgb, var(--rose-soft) 80%, var(--s2)); stroke: color-mix(in srgb, var(--rose) 55%, transparent); }
+.hw-node.block { fill: color-mix(in srgb, var(--coral-soft) 80%, var(--s2)); stroke: color-mix(in srgb, var(--coral) 55%, transparent); }
+.hw-node.warn { fill: color-mix(in srgb, var(--amber-soft) 90%, var(--s2)); stroke: var(--amber); }
+.hw-node.off { opacity: 0.48; stroke-dasharray: 4 4; }
+.hw-t { fill: var(--text); font: 640 12px "Adwaita Sans", "Open Sans", system-ui, sans-serif; }
+.hw-s { fill: var(--muted); font: 500 10.5px "JetBrains Mono", monospace; }
+@keyframes pktDash { to { stroke-dashoffset: -28; } }
+.hw-flow { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 6 22; animation: pktDash 0.9s linear infinite; }
+
+/* Variant B Focused Trace Strip + Simulation Drawer */
+.b-strip {
+  position: relative;
+  flex: none;
+  min-height: 44px;
+  padding: 5px 14px;
+  background: color-mix(in srgb, var(--s2) 55%, var(--s0));
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.b-sim-drawer {
+  flex: none;
+  background: var(--s1);
+  border-bottom: 1px solid var(--hairline-strong);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+/* Variant C Bottom DevTools Drawer (starts CLOSED for clean canvas!) */
+.c-dock {
+  flex: none;
+  background: var(--s1);
+  display: flex;
+  flex-direction: column;
+}
+.c-dock-bar {
+  height: 36px;
+  flex: none;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.c-dock-body {
+  overflow-y: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Trace 6-step cards */
+.trace-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+@container (max-width: 720px) { .trace-steps { grid-template-columns: repeat(2, 1fr); } }
+.trace-step {
+  background: var(--s2);
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.trace-step strong { display: block; font-size: 11px; color: var(--primary); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+
+/* Popovers & Modals */
+.s-popover {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  width: 276px;
+  z-index: 45;
+  background: var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.s-modal-back {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(10, 6, 7, 0.56);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.s-modal {
+  width: min(520px, 96%);
+  max-height: 90%;
+  overflow-y: auto;
+  background: var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kbd-key {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--s1);
+  border: 1px solid var(--hairline-strong);
+  color: var(--primary);
+}
+
+/* Independent non-rerendering Toast */
+#studio-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 90;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 8px 12px 8px 16px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+#studio-toast.show { display: flex; }
+
+.compare-strip {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.compare-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.compare-card strong { display: block; margin-bottom: 4px; color: var(--accent); }
+.compare-card p { color: var(--muted); line-height: 1.48; }
+</style>
+
+<div class="preview-controls" lang="ru" aria-label="Условия предпросмотра">
+  <span class="pc-label">Режим запуска:</span>
+  <div class="pc-seg">
+    <button id="pc-mode-standalone" aria-pressed="true">Standalone (Web / App)</button>
+    <button id="pc-mode-connected" aria-pressed="false">Connected to TunHub (Concord)</button>
+  </div>
+  <span class="pc-label" style="margin-inline-start:8px">Ширина окна:</span>
+  <div class="pc-seg">
+    <button id="pc-w-full" aria-pressed="true">Полный экран</button>
+    <button id="pc-w-960" aria-pressed="false">960 px (Hyprland ½)</button>
+  </div>
+  <span style="margin-inline-start:auto;font-size:12px;color:var(--muted)">Состояние конфига синхронизировано между A, B и C</span>
+</div>
+
+<div class="frame-stage" id="frame-stage">
+  <section data-v="A" id="mount-A" class="studio-shell" aria-label="Variant A: Studio"></section>
+  <section data-v="B" id="mount-B" class="studio-shell" aria-label="Variant B: Workbench"></section>
+  <section data-v="C" id="mount-C" class="studio-shell" aria-label="Variant C: Essentials"></section>
+</div>
+
+<div id="studio-toast" role="status" aria-live="polite">
+  <span id="studio-toast-text"></span>
+  <button id="studio-toast-undo" class="chip" style="display:none;cursor:pointer">Undo</button>
+</div>
+
+<div class="compare-strip" lang="ru">
+  <div class="compare-card">
+    <strong>A · Studio (рекомендую)</strong>
+    <p>Для тех, кто правит визуально и сразу сверяется с YAML. Левая панель, единый поиск/трейсер сверху, немодальный ресайз-инспектор YAML/Diff справа. На 960 px рейл автоматически сжимается в иконки.</p>
+  </div>
+  <div class="compare-card">
+    <strong>B · Workbench (проверка и отладка)</strong>
+    <p>Для частых проверок маршрутов, сравнения Mihomo vs Concord и тестов отказоустойчивости. Постоянная 44px полоса трассировки сверху, кнопка «Run checks» с пакетным отчётом и отдельный ящик Simulation.</p>
+  </div>
+  <div class="compare-card">
+    <strong>C · Essentials (спокойный редактор)</strong>
+    <p>Для быстрой настройки VPN без лишнего шума. Вместо 3-колоночного канбана — компактный список сервисов с переключателем «Direct | Smart VPN | Block». Нижняя панель DevTools по умолчанию закрыта.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const MARK_SVG = `<svg aria-hidden="true" viewBox="0 0 108 108"><path fill="var(--s2)" d="M0 0 H108 V108 H0 Z"/><g transform="translate(12.5 13.5) scale(.75)"><path d="M28.35 34.4 A32.5 32.5 0 0 1 62.39 21.35 L60.32 23.98 A29.5 29.5 0 0 0 32.1 34.4 Z" fill="var(--primary)"/><path d="M86.45 44.81 A32.5 32.5 0 0 1 82.6 70.16 L82.6 63.42 A29.5 29.5 0 0 0 83.87 46.94 Z" fill="var(--primary)"/><path d="M58.1 85.35 A32.5 32.5 0 0 1 28.35 71.6 L32.1 71.6 A29.5 29.5 0 0 0 56 82.48 Z" fill="var(--primary)"/><path d="M23.5 36.4 H47 A5 5 0 0 1 47 46.4 H23.5 A5 5 0 0 1 23.5 36.4 Z" fill="var(--pri-med)"/><path d="M27.3 41.4 A2 2 0 1 1 23.3 41.4 A2 2 0 1 1 27.3 41.4 Z" fill="var(--primary)"/><path d="M23.5 48 H47 A5 5 0 0 1 47 58 H23.5 A5 5 0 0 1 23.5 48 Z" fill="var(--pri-med)"/><path d="M27.3 53 A2 2 0 1 1 23.3 53 A2 2 0 1 1 27.3 53 Z" fill="var(--primary)"/><path d="M23.5 59.6 H47 A5 5 0 0 1 47 69.6 H23.5 A5 5 0 0 1 23.5 59.6 Z" fill="var(--pri-med)"/><path d="M27.3 64.6 A2 2 0 1 1 23.3 64.6 A2 2 0 1 1 27.3 64.6 Z" fill="var(--primary)"/><path d="M87.5 33 A13 13 0 1 1 61.5 33 A13 13 0 1 1 87.5 33 Z" fill="none" stroke="var(--primary)" stroke-width="2.6"/><path d="M62.1 29.1 H86.9 M62.1 36.9 H86.9 M74.5 20 A20 20 0 0 0 74.5 46 M74.5 20 A20 20 0 0 1 74.5 46" fill="none" stroke="var(--primary)" stroke-width="2.2"/><path d="M66.2 61.3 Q68 60.6 69.8 61.3 L78.6 64.7 Q80.5 65.4 80.5 67.5 V71.2 C80.5 79.8 75.2 85.8 69.4 89.1 Q68 89.8 66.6 89.1 C60.8 85.8 55.5 79.8 55.5 71.2 V67.5 Q55.5 65.4 57.4 64.7 Z" fill="var(--primary)"/></g></svg>`;
+
+  const IC = {
+    route: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>`,
+    shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+    layers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+    radar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/></svg>`,
+    activity: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+    puzzle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19.4 14.9A2 2 0 0 0 21 13v-2a2 2 0 0 0-2-2h-1V6a2 2 0 0 0-2-2h-3V3a2 2 0 0 0-4 0v1H6a2 2 0 0 0-2 2v3H3a2 2 0 0 0 0 4h1v3a2 2 0 0 0 2 2h3v1a2 2 0 0 0 4 0v-1h3a2 2 0 0 0 2-2v-1.1z"/></svg>`,
+    folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+    play: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+    code: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+    undo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`,
+    redo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>`,
+    search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+    download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    gear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    panelR: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
+    panelL: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>`,
+    panelB: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="15" x2="21" y2="15"/></svg>`,
+    chevD: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="6 9 12 15 18 9"/></svg>`,
+    chevU: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="18 15 12 9 6 15"/></svg>`,
+    up: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`,
+    down: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>`,
+    x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+    check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg>`,
+    help: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    max: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+  };
+
+  const REGIONS = {
+    ru: { name: 'Russia (RU)', localName: 'Russian Banks & Gov', localDesc: 'Gosuslugi · Sber · Yandex', dns: '77.88.8.8', probes: ['gosuslugi.ru', 'discord.com', 'tiktok.com', 'youtube.com:443/udp'], geosite: 'geosite-ru' },
+    cn: { name: 'China (CN)', localName: 'China Domestic Apps', localDesc: 'Baidu · Bilibili · Alipay', dns: 'https://dns.alidns.com/dns-query', probes: ['baidu.com', 'youtube.com', 'github.com', 't.me'], geosite: 'geosite-cn' },
+    ir: { name: 'Iran (IR)', localName: 'Iran Local Services', localDesc: 'Digikala · Aparat · Shaparak', dns: '178.22.122.100', probes: ['digikala.com', 'discord.com', 'youtube.com', 'github.com'], geosite: 'geosite-ir' },
+    global: { name: 'Global', localName: 'LAN & Private IPs', localDesc: 'Local network bypass only', dns: 'tls://dns.google', probes: ['discord.com', 'youtube.com', 'steamcontent.com', 'doubleclick.net'], geosite: 'private' },
+  };
+
+  const LABS = [
+    { id: 'fakeip', title: 'Fake-IP vs Real DNS', sub: 'Hotel Wi-Fi captive portal', ok: 'Apps get 198.18.0.x immediately without waiting for remote DNS; hotel portals stay in fake-ip-filter.', broken: 'Without fake-ip-filter, captive portal sign-in pages fail to load.' },
+    { id: 'dot', title: 'DoT vs DoH Battery', sub: '30s radio wake-up timeline', ok: 'DoT on port 853 stays idle without HTTP/2 PING keepalives.', broken: 'HTTP/2 DoH keepalive pings can wake mobile modems periodically.' },
+    { id: 'quic', title: 'Block UDP/443 (QUIC) Order', sub: 'Reject before GeoIP lookup', ok: 'Rejecting UDP 443 early forces clean TCP fallback without triggering GeoIP DNS.', broken: 'Placing GeoIP before UDP/443 reject causes extra DNS lookups first.' },
+    { id: 'noleak', title: 'Empty-Pool Leak Protection', sub: 'Empty pool vs offline server', ok: 'empty-fallback: REJECT prevents traffic from dropping to ISP when a pool is empty.', broken: 'COMPATIBLE falls through to DIRECT and exposes traffic to your ISP.' },
+    { id: 'mtproto', title: 'Exclude Telegram from Sniffer', sub: 'Avoid TLS handshake stalls', ok: 'Telegram subnets are skipped by TLS sniffer so MTProto connects immediately.', broken: 'Sniffer stalls waiting for a standard TLS ClientHello on port 443.' },
+    { id: 'gfw', title: 'Split-DNS & Anti-Poisoning', sub: 'Domestic vs encrypted foreign DNS', ok: 'Local domains use regional DNS while foreign domains resolve over encrypted DoT.', broken: 'Plaintext foreign DNS queries can receive forged ISP/DPI IP answers.' },
+  ];
+
+  const BATCH_SCENARIOS = {
+    'RU Daily Check': ['gosuslugi.ru', 'discord.com', 'tiktok.com', 'steamcontent.com', 'youtube.com:443/udp'],
+    'Privacy & QUIC Audit': ['doubleclick.net', 'youtube.com:443/udp', '149.154.167.50:443', 'chatgpt.com'],
+    'China GFW Split': ['baidu.com', 'bilibili.com', 'youtube.com', 'github.com', 't.me'],
+  };
+
+  function INITIAL_CONFIG() {
+    return {
+      region: 'ru',
+      preset: 'Daily Driver',
+      catchAllLane: 'vpn',
+      cards: [
+        { id: 'banks', title: 'Russian Banks & Gov', desc: 'Gosuslugi · Sber · Yandex', lane: 'direct', ruleCount: 2, ruleType: 'RULE-SET', ruleVal: 'geosite-ru' },
+        { id: 'games', title: 'Game & OS Downloads', desc: 'Steam CDN · Windows Update', lane: 'direct', ruleCount: 2, ruleType: 'RULE-SET', ruleVal: 'geosite-category-games-download' },
+        { id: 'torrents', title: 'Torrents (P2P)', desc: 'BitTorrent ports skip VPN', lane: 'direct', ruleCount: 1, ruleType: 'DST-PORT', ruleVal: '6881-6889' },
+        { id: 'tiktok', title: 'TikTok', desc: 'Regional video feeds & API', lane: 'vpn', ruleCount: 1, ruleType: 'RULE-SET', ruleVal: 'geosite-tiktok' },
+        { id: 'ads', title: 'Ads & Trackers', desc: 'Known ad & telemetry domains', lane: 'block', active: false, ruleCount: 1, ruleType: 'RULE-SET', ruleVal: 'geosite-category-ads-all' },
+      ],
+      protection: {
+        noLeak: true,
+        blockQuic: true,
+        dotDns: true,
+        mtproto: true,
+        stack: 'mixed',
+        mtu: 1500,
+        fakeIpHotel: true,
+        fakeIpStun: true,
+        fakeIpConsoles: false,
+        bootstrap: '1.1.1.1 8.8.8.8',
+      },
+      groups: [
+        { name: 'Smart_VPN', type: 'fallback', filter: '', interval: 300 },
+        { name: 'Fast_Nodes', type: 'url-test', filter: '^(?!AmneziaWG-)', interval: 180 },
+        { name: 'AmneziaWG', type: 'fallback', filter: '^AmneziaWG-', interval: 300 },
+      ],
+      packs: [
+        { id: 'ru-media', name: 'RU Streaming Direct', desc: 'Kinopoisk, Rutube, VK Video bypass VPN', lane: 'direct', active: true },
+        { id: 'ai-dev', name: 'AI & Developer Tools', desc: 'OpenAI, Claude, GitHub Copilot via Smart VPN', lane: 'vpn', active: false },
+        { id: 'privacy-hard', name: 'Strict Telemetry Block', desc: 'Block OS telemetry & analytics endpoints', lane: 'block', active: false },
+      ],
+      snapshots: [
+        { name: 'Session start (base.yml)', ts: 'Today · 10:15' },
+      ],
+    };
+  }
+
+  function INITIAL_SIM() {
+    return {
+      servers: [
+        { name: 'VLESS-Alex_NL', type: 'VLESS', group: 'fast', cores: ['mihomo', 'concord'], online: true, service: false },
+        { name: 'TrustTunnel-FI', type: 'TrustTunnel', group: 'fast', cores: ['mihomo'], online: true, service: false },
+        { name: 'Naive-SE', type: 'Naive', group: 'fast', cores: ['concord'], online: true, service: false },
+        { name: 'AmneziaWG-Alex_DE', type: 'AmneziaWG', group: 'reserve', cores: ['mihomo', 'concord'], online: true, service: false },
+      ],
+      emptyFastPool: false,
+      emptyAwgPool: false,
+    };
+  }
+
+  const SESSION_START_CFG = INITIAL_CONFIG();
+  const DAILY_DEFAULT_CFG = INITIAL_CONFIG();
+
+  const state = {
+    // Real config state (participates in Undo/Redo & Modified badge)
+    cfg: INITIAL_CONFIG(),
+    past: [],
+    future: [],
+    // Separate simulation state (NEVER pollutes config Undo/Redo!)
+    sim: INITIAL_SIM(),
+    // Preview conditions (Standalone vs TunHub Connected, Full vs 960px)
+    connected: false,
+    tiled960: false,
+    core: 'both', // 'both' | 'mihomo' | 'concord'
+    explainLang: 'en',
+    // Live YAML editing draft & diagnostics verification status
+    yamlEditing: false,
+    yamlDraft: '',
+    yamlDraftError: '',
+    diffBaseline: 'session', // 'session' | 'default'
+    thv1Status: 'not_run', // 'not_run' | 'passed' | 'outdated' | 'unavailable'
+    // Trace & inspection state
+    traceTarget: 'discord.com',
+    batchTargets: BATCH_SCENARIOS['RU Daily Check'],
+    activeLine: 29,
+    ruleFilter: '',
+    serviceSearch: '',
+    modal: null, // 'shortcuts' | 'export' | 'lab' | null
+    modalLabIdx: 0,
+    settingsOpen: false,
+    // Per-variant layout state
+    a: { nav: 'routing', sub: 'lanes', inspector: true, inspWidth: 380, inspTab: 'yaml', railCollapsed: false, omniOpen: false, labIdx: 0, labBroken: false },
+    b: { nav: 'routing', sub: 'lanes', simOpen: false, tracePopOpen: false, batchOpen: false, yamlSplit: false, inspWidth: 380, yamlTab: 'yaml', labIdx: 0, labBroken: false },
+    c: { nav: 'routing', sub: 'list', dockOpen: false, dockHeight: 280, dockMax: false, dockTab: 'trace', yamlSub: 'yaml', labIdx: 0, labBroken: false },
+  };
+
+  let toastTimer = null;
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function laneTarget(l) { return l === 'direct' ? 'DIRECT' : l === 'block' ? 'REJECT' : 'Smart_VPN'; }
+  function laneName(l) { return l === 'direct' ? 'Direct' : l === 'block' ? 'Block' : 'Smart VPN'; }
+  function laneTone(l) { return l === 'direct' ? 'sage' : l === 'block' ? 'coral' : 'rose'; }
+  function activeVariant() { return document.documentElement.dataset.variant || 'A'; }
+  function isModified() { return JSON.stringify(state.cfg) !== JSON.stringify(SESSION_START_CFG); }
+  function simIsActive() {
+    return state.sim.emptyFastPool || state.sim.emptyAwgPool || state.sim.servers.some(s => !s.online || s.service);
+  }
+
+  /* Structural YAML builder with exact line map (fixes substring collision bug!) */
+  function buildYamlModel(cfg) {
+    const reg = REGIONS[cfg.region];
+    const p = cfg.protection;
+    const ns = p.dotDns ? ['tls://dns.google', 'tls://cloudflare-dns.com'] : ['https://dns.google/dns-query', 'https://cloudflare-dns.com/dns-query'];
+    const lines = [];
+    const map = { cards: {}, settings: {}, groups: {}, rules: [] };
+    const push = (txt) => { lines.push(txt); return lines.length; };
+
+    push('tun:');
+    push('  enable: true');
+    map.settings.stack = push(`  stack: ${p.stack}`);
+    map.settings.mtu = push(`  mtu: ${p.mtu}`);
+    push('dns:');
+    push('  enhanced-mode: fake-ip');
+    map.settings.bootstrap = push(`  default-nameserver: [${p.bootstrap.split(/\s+/).filter(Boolean).join(', ')}]`);
+    map.settings.dotDns = push(`  nameserver: [${ns.join(', ')}]`);
+    map.settings.splitDns = push(`  nameserver-policy: { "${reg.geosite}": "${reg.dns}" }`);
+    map.settings.fakeIp = push(`  fake-ip-filter: [${[p.fakeIpHotel && '"captive.apple.com"', p.fakeIpStun && '"stun.*.*"', p.fakeIpConsoles && '"+.xboxlive.com"'].filter(Boolean).join(', ')}]`);
+    push('sniffer:');
+    push('  enable: true');
+    map.settings.mtproto = push(`  skip-dst-address: ${p.mtproto ? '[149.154.160.0/20, 91.108.4.0/22]' : '[]'}`);
+    push('proxy-groups:');
+    for (const g of cfg.groups) {
+      map.groups[g.name] = push(`  - name: ${g.name}`);
+      push(`    type: ${g.type}`);
+      const fbLine = push(`    empty-fallback: ${p.noLeak ? 'REJECT' : 'COMPATIBLE'}`);
+      if (!map.settings.noLeak) map.settings.noLeak = fbLine;
+      if (g.name === 'Smart_VPN') push('    proxies: [Fast_Nodes, AmneziaWG]');
+      else if (g.filter) push(`    filter: "${g.filter}"`);
+    }
+    push('rules:');
+    if (p.blockQuic) {
+      const raw = 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT';
+      const ln = push(`  - ${raw}`);
+      map.settings.blockQuic = ln;
+      map.rules.push({ kind: 'quic', id: 'quic', line: ln, raw, target: 'REJECT', lane: 'block', movable: false });
+    } else {
+      map.settings.blockQuic = lines.length;
+    }
+    for (const c of cfg.cards) {
+      if (c.active === false) continue;
+      const val = c.id === 'banks' ? reg.geosite : c.ruleVal;
+      const target = laneTarget(c.lane);
+      const raw = `${c.ruleType},${val},${target}`;
+      const ln = push(`  - ${raw}`);
+      map.cards[c.id] = ln;
+      map.rules.push({ kind: 'card', id: c.id, line: ln, raw, target, lane: c.lane, movable: true });
+    }
+    for (const pk of cfg.packs) {
+      if (!pk.active) continue;
+      const target = laneTarget(pk.lane);
+      const raw = `RULE-SET,${pk.id},${target}`;
+      const ln = push(`  - ${raw}`);
+      map.rules.push({ kind: 'pack', id: pk.id, line: ln, raw, target, lane: pk.lane, movable: false });
+    }
+    const matchTarget = laneTarget(cfg.catchAllLane);
+    const matchRaw = `MATCH,${matchTarget}`;
+    const matchLn = push(`  - ${matchRaw}`);
+    map.cards.catchall = matchLn;
+    map.rules.push({ kind: 'catchall', id: 'catchall', line: matchLn, raw: matchRaw, target: matchTarget, lane: cfg.catchAllLane, movable: false });
+
+    return { lines, map, rules: map.rules };
+  }
+
+  function showToast(text, allowUndo = false) {
+    const box = document.getElementById('studio-toast');
+    const txt = document.getElementById('studio-toast-text');
+    const btn = document.getElementById('studio-toast-undo');
+    if (!box || !txt || !btn) return;
+    txt.textContent = text;
+    btn.style.display = allowUndo && state.past.length ? 'inline-flex' : 'none';
+    box.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove('show'), 4000);
+  }
+  document.getElementById('studio-toast-undo')?.addEventListener('click', () => undo());
+
+  function commit(label, fn) {
+    state.past.push(clone(state.cfg));
+    if (state.past.length > 30) state.past.shift();
+    state.future = [];
+    fn(state.cfg);
+    if (state.thv1Status === 'passed') state.thv1Status = 'outdated';
+    if (!state.yamlDraftError) state.yamlDraft = buildYamlModel(state.cfg).lines.join('\n');
+    showToast(label, true);
+    renderActive();
+  }
+  function undo() {
+    if (!state.past.length) return;
+    state.future.unshift(clone(state.cfg));
+    state.cfg = state.past.pop();
+    if (state.thv1Status === 'passed') state.thv1Status = 'outdated';
+    state.yamlDraftError = '';
+    state.yamlDraft = buildYamlModel(state.cfg).lines.join('\n');
+    showToast('Undid last config change', false);
+    renderActive();
+  }
+  function redo() {
+    if (!state.future.length) return;
+    state.past.push(clone(state.cfg));
+    state.cfg = state.future.shift();
+    state.yamlDraftError = '';
+    state.yamlDraft = buildYamlModel(state.cfg).lines.join('\n');
+    showToast('Restored config change', false);
+    renderActive();
+  }
+
+  function resolveVpnForCore(cfg, sim, coreName) {
+    const fast = sim.emptyFastPool ? [] : sim.servers.filter(s => s.group === 'fast' && !s.service && s.cores.includes(coreName));
+    const awg = sim.emptyAwgPool ? [] : sim.servers.filter(s => s.group === 'reserve' && !s.service && s.cores.includes(coreName));
+    const liveFast = fast.find(s => s.online);
+    if (liveFast) return { final: liveFast.name, path: 'vpn', chain: ['Smart_VPN', 'Fast_Nodes', liveFast.name], leaked: false, emptyPool: false };
+    if (fast.length > 0) return { final: fast[0].name + ' (retry)', path: 'vpn', chain: ['Smart_VPN', 'Fast_Nodes', fast[0].name + ' (all offline retry)'], leaked: false, emptyPool: false };
+    const liveAwg = awg.find(s => s.online);
+    if (liveAwg) return { final: liveAwg.name, path: 'reserve', chain: ['Smart_VPN', 'AmneziaWG', liveAwg.name], leaked: false, emptyPool: true };
+    if (cfg.protection.noLeak) return { final: 'REJECT', path: 'block', chain: ['Smart_VPN', 'empty-fallback → REJECT'], leaked: false, emptyPool: true };
+    return { final: 'DIRECT (ISP LEAK)', path: 'leak', chain: ['Smart_VPN', 'COMPATIBLE → DIRECT'], leaked: true, emptyPool: true };
+  }
+
+  function traceDomain(raw, cfg, sim, coreOverride) {
+    const target = (raw || 'discord.com').trim().toLowerCase() || 'discord.com';
+    const host = target.split(':')[0].split('/')[0];
+    const isUdp443 = target.includes(':443/udp') || target.includes('udp:443');
+    const reg = REGIONS[cfg.region];
+    const model = buildYamlModel(cfg);
+    const activeCore = coreOverride || (state.core === 'concord' ? 'concord' : 'mihomo');
+
+    const finish = (ruleIndex, lane, ruleRaw, line, dnsStr) => {
+      const vpn = lane === 'vpn' ? resolveVpnForCore(cfg, sim, activeCore) : null;
+      return {
+        target, host, lane, ruleIndex,
+        path: vpn ? vpn.path : lane,
+        final: vpn ? vpn.final : laneTarget(lane),
+        rule: ruleRaw, line, dns: dnsStr,
+        chain: vpn ? vpn.chain : [laneTarget(lane)],
+        leaked: vpn ? vpn.leaked : false,
+      };
+    };
+
+    if (isUdp443 && cfg.protection.blockQuic) {
+      const idx = model.rules.findIndex(r => r.kind === 'quic');
+      const r = model.rules[idx];
+      return finish(idx + 1, 'block', r.raw, r.line, 'Skipped (UDP/443 rejected before DNS)');
+    }
+
+    for (let i = 0; i < model.rules.length; i++) {
+      const r = model.rules[i];
+      if (r.kind !== 'card') continue;
+      const c = cfg.cards.find(x => x.id === r.id);
+      if (!c) continue;
+      let hit = false;
+      if (c.custom) hit = host === c.ruleVal.toLowerCase() || host.endsWith('.' + c.ruleVal.toLowerCase());
+      else if (c.id === 'banks') hit = (cfg.region === 'ru' && /\.(ru|su)$|gosuslugi|sber|yandex/.test(host)) || (cfg.region === 'cn' && /baidu|bilibili|alipay|\.cn$/.test(host)) || (cfg.region === 'ir' && /digikala|aparat|\.ir$/.test(host));
+      else if (c.id === 'games') hit = /steam|epicgames|windowsupdate/.test(host);
+      else if (c.id === 'torrents') hit = target.includes('6881') || /tracker|torrent/.test(host);
+      else if (c.id === 'tiktok') hit = /tiktok/.test(host);
+      else if (c.id === 'ads') hit = /doubleclick|adservice|googlesyndication/.test(host);
+      if (hit) {
+        const dnsStr = c.lane === 'direct' ? reg.dns : (cfg.protection.dotDns ? 'tls://dns.google' : 'https://dns.google/dns-query');
+        return finish(i + 1, c.lane, r.raw, r.line, dnsStr);
+      }
+    }
+
+    const lastIdx = model.rules.length - 1;
+    const mr = model.rules[lastIdx];
+    const dnsStr = cfg.protection.dotDns ? 'tls://dns.google' : 'https://dns.google/dns-query';
+    return finish(lastIdx + 1, cfg.catchAllLane, mr.raw, mr.line, dnsStr);
+  }
+
+  function getFindings(cfg) {
+    const model = buildYamlModel(cfg);
+    const out = [];
+    if (!cfg.protection.noLeak) out.push({ sev: 'warn', line: model.map.settings.noLeak, text: 'empty-fallback is COMPATIBLE — empty proxy pools can leak traffic directly to your ISP.', fix: () => commit('Enabled empty-pool blocking', c => { c.protection.noLeak = true; }) });
+    if (!cfg.protection.blockQuic) out.push({ sev: 'info', line: model.map.settings.blockQuic, text: 'UDP/443 (QUIC) is allowed — browsers may attempt QUIC before falling back to TCP.', fix: () => commit('Blocked UDP/443 (QUIC)', c => { c.protection.blockQuic = true; }) });
+    if (!cfg.protection.dotDns) out.push({ sev: 'info', line: model.map.settings.dotDns, text: 'DNS transport uses DoH — DoT (port 853) avoids HTTP/2 keepalive radio wake-ups.', fix: () => commit('Switched DNS transport to DoT', c => { c.protection.dotDns = true; }) });
+    return out;
+  }
+
+  function colorizeYamlLine(text) {
+    const m = text.match(/^(\s*-?\s*)([a-zA-Z0-9_-]+:)(.*)$/);
+    if (m) return `${esc(m[1])}<span class="y-k">${esc(m[2])}</span><span class="y-v">${esc(m[3])}</span>`;
+    if (text.trim().startsWith('- ')) {
+      if (text.includes('REJECT')) return `<span class="y-w">${esc(text)}</span>`;
+      if (text.includes('DIRECT')) return `<span class="y-s">${esc(text)}</span>`;
+      return `<span class="y-v">${esc(text)}</span>`;
+    }
+    return esc(text);
+  }
+
+  function renderYamlPane(mode, variant) {
+    const model = buildYamlModel(state.cfg);
+    if (mode === 'diff') {
+      const baseCfg = state.diffBaseline === 'session' ? SESSION_START_CFG : DAILY_DEFAULT_CFG;
+      const baseLines = buildYamlModel(baseCfg).lines;
+      const curLines = model.lines;
+      const maxLen = Math.max(baseLines.length, curLines.length);
+      let rows = '', changes = 0;
+      for (let i = 0; i < maxLen; i++) {
+        const a = baseLines[i], b = curLines[i];
+        if (a === b) {
+          rows += `<div class="y-line" data-act="select-line" data-line="${i + 1}"><span class="y-num">${i + 1}</span><span>  ${esc(b)}</span></div>`;
+        } else {
+          if (a !== undefined) { changes++; rows += `<div class="y-line is-rem"><span class="y-num">−</span><span>- ${esc(a)}</span></div>`; }
+          if (b !== undefined) { changes++; rows += `<div class="y-line is-add" data-act="select-line" data-line="${i + 1}"><span class="y-num">+</span><span>+ ${esc(b)}</span></div>`; }
+        }
+      }
+      return `<div class="yaml-toolbar">
+        <span>Baseline:</span>
+        <select style="height:26px;min-height:26px;font-size:12px" data-act="set-diff-baseline">
+          <option value="session" ${state.diffBaseline === 'session' ? 'selected' : ''}>Session start</option>
+          <option value="default" ${state.diffBaseline === 'default' ? 'selected' : ''}>Daily Driver</option>
+        </select>
+        <span class="s-spacer mono">${changes ? changes + ' diff lines' : 'Identical'}</span>
+      </div><div class="yaml-code">${rows}</div>`;
+    }
+
+    const toolbar = `<div class="yaml-toolbar">
+      <span><code class="mono">base.yml</code> · ${model.lines.length}L</span>
+      <span class="mono" style="color:var(--primary)">L${state.activeLine}</span>
+      <button class="btn-subtle s-spacer ${state.yamlEditing ? 'is-active' : ''}" style="padding:2px 8px;font-size:12px" data-act="toggle-yaml-edit">${state.yamlEditing ? 'Done editing' : 'Edit YAML'}</button>
+    </div>`;
+    const draftWarn = state.yamlDraftError ? `<div class="yaml-draft-banner">
+      <span><strong>Draft contains errors:</strong> ${esc(state.yamlDraftError)} · Visual editor showing last valid version.</span>
+      <button class="btn-subtle s-spacer" style="padding:2px 8px;font-size:11.5px" data-act="revert-yaml-draft">Revert</button>
+    </div>` : '';
+
+    if (state.yamlEditing) {
+      const val = state.yamlDraft || model.lines.join('\n');
+      return `${toolbar}${draftWarn}<textarea class="yaml-edit-area" spellcheck="false" aria-label="Edit base.yml" data-role="yaml-editor-${variant}">${esc(val)}</textarea>`;
+    }
+    const rows = model.lines.map((l, i) => `<div class="y-line ${state.activeLine === i + 1 ? 'is-hl' : ''}" data-act="select-line" data-line="${i + 1}"><span class="y-num">${i + 1}</span><span>${colorizeYamlLine(l)}</span></div>`).join('');
+    return `${toolbar}${draftWarn}<div class="yaml-code">${rows}</div>`;
+  }
+
+  function renderHighwaySvg(trace) {
+    const cfg = state.cfg, sim = state.sim;
+    const p = trace.path;
+    const fastUp = !sim.emptyFastPool && sim.servers.some(s => s.group === 'fast' && s.online && !s.service);
+    const awgUp = !sim.emptyAwgPool && sim.servers.some(s => s.group === 'reserve' && s.online && !s.service);
+    const fastCaption = sim.emptyFastPool ? 'Empty pool' : (sim.servers.find(s => s.group === 'fast' && s.online)?.name || 'All offline');
+    const paths = {
+      direct: 'M 118 96 H 286 C 350 96 355 34 420 34 H 780 Q 815 34 832 62',
+      vpn: 'M 118 96 H 495 C 550 96 555 76 616 76 H 768 Q 805 76 832 76',
+      reserve: 'M 118 96 H 495 C 550 96 555 148 616 148 H 768 Q 805 148 832 90',
+      block: 'M 118 96 H 286 C 350 96 355 158 420 158 H 450',
+      leak: 'M 118 96 H 680 Q 760 96 832 68',
+    };
+    const strokeCol = { direct: 'var(--sage)', vpn: 'var(--rose)', reserve: 'var(--rose)', block: 'var(--coral)', leak: 'var(--amber)' }[p];
+    const cnt = (lane) => cfg.cards.filter(c => c.active !== false && c.lane === lane).length;
+    return `<svg class="hw-svg" viewBox="0 0 940 192" aria-label="Traffic flow map">
+      <path class="hw-wire direct ${p === 'direct' ? 'hot' : ''}" d="${paths.direct}"/>
+      <path class="hw-wire vpn ${p === 'vpn' ? 'hot' : ''}" d="${paths.vpn}"/>
+      <path class="hw-wire vpn ${p === 'reserve' ? 'hot' : ''}" d="${paths.reserve}"/>
+      <path class="hw-wire block ${p === 'block' ? 'hot' : ''}" d="${paths.block}"/>
+      ${p === 'leak' ? `<path class="hw-wire leak hot" d="${paths.leak}"/>` : ''}
+      <path class="hw-flow" stroke="${strokeCol}" d="${paths[p]}"/>
+      <g transform="translate(68,96)" text-anchor="middle"><rect class="hw-node" x="-52" y="-24" width="104" height="48" rx="11"/><text class="hw-t" y="-2">Device</text><text class="hw-s" y="13">TUN · ${cfg.protection.stack}</text></g>
+      <g transform="translate(226,96)" text-anchor="middle"><rect class="hw-node" x="-64" y="-25" width="128" height="50" rx="11"/><text class="hw-t" y="-3">Split DNS</text><text class="hw-s" y="13">${cfg.protection.dotDns ? 'DoT' : 'DoH'} · ${cfg.region.toUpperCase()}</text></g>
+      <g transform="translate(446,34)" text-anchor="middle"><rect class="hw-node direct" x="-64" y="-22" width="128" height="44" rx="10"/><text class="hw-t" y="-2">Direct · ISP</text><text class="hw-s" y="12">${cnt('direct')} groups</text></g>
+      <g transform="translate(446,96)" text-anchor="middle"><rect class="hw-node vpn" x="-64" y="-22" width="128" height="44" rx="10"/><text class="hw-t" y="-2">Smart VPN</text><text class="hw-s" y="12">${cnt('vpn')} groups</text></g>
+      <g transform="translate(446,158)" text-anchor="middle"><rect class="hw-node block" x="-64" y="-22" width="128" height="44" rx="10"/><text class="hw-t" y="-2">Block</text><text class="hw-s" y="12">${cnt('block')} blocked</text></g>
+      <g transform="translate(668,76)" text-anchor="middle"><rect class="hw-node ${fastUp ? 'vpn' : 'off'}" x="-74" y="-24" width="148" height="48" rx="11"/><text class="hw-t" y="-3">Fast_Nodes</text><text class="hw-s" y="13">${esc(fastCaption)}</text></g>
+      <g transform="translate(668,148)" text-anchor="middle"><rect class="hw-node ${p === 'reserve' ? 'vpn' : awgUp ? '' : 'off'}" x="-74" y="-22" width="148" height="44" rx="11"/><text class="hw-t" y="-2">AmneziaWG</text><text class="hw-s" y="12">${sim.emptyAwgPool ? 'Empty pool' : (awgUp ? 'Reserve · Online' : 'Offline')}</text></g>
+      <g transform="translate(868,76)" text-anchor="middle"><rect class="hw-node ${p === 'leak' || !cfg.protection.noLeak ? 'warn' : ''}" x="-56" y="-25" width="112" height="50" rx="11"/><text class="hw-t" y="-3">Internet</text><text class="hw-s" y="13">${p === 'leak' ? 'ISP LEAK' : cfg.protection.noLeak ? 'No-leak ON' : 'Leak risk'}</text></g>
+    </svg>`;
+  }
+
+  function renderSimulationSandbox() {
+    const sim = state.sim;
+    const active = simIsActive();
+    return `<div class="sim-box">
+      <div class="s-row">
+        <span class="s-pill sky">${state.connected ? 'Session proxies · Simulated availability' : 'Simulation sandbox'}</span>
+        <span style="font-size:12px;color:var(--muted)">Does not modify <code class="mono">base.yml</code> or undo history.</span>
+        ${active ? `<button class="btn-warn s-spacer" style="padding:3px 10px" data-act="reset-sim">Reset simulation</button>` : ''}
+      </div>
+      <div class="s-row">
+        <span style="font-size:12px;font-weight:600;color:var(--muted)">Offline test:</span>
+        ${sim.servers.map((s, idx) => {
+          const pruned = (s.group === 'fast' && sim.emptyFastPool) || (s.group === 'reserve' && sim.emptyAwgPool);
+          const on = s.online && !pruned;
+          return `<button class="btn-subtle" style="${!on ? 'opacity:.55;text-decoration:line-through;border-style:dashed' : ''}" ${pruned ? 'disabled' : ''} data-act="toggle-srv" data-idx="${idx}">
+            <span class="s-dot ${on ? (s.group === 'reserve' ? 'rose' : 'sage') : 'coral'}"></span>${esc(state.connected ? s.name : s.type)}
+          </button>`;
+        }).join('')}
+        <span class="s-sep"></span>
+        <span style="font-size:12px;font-weight:600;color:var(--muted)">Empty pool test:</span>
+        <button class="${sim.emptyFastPool ? 'btn-warn' : 'btn-subtle'}" data-act="toggle-empty-fast">${sim.emptyFastPool ? 'Fast_Nodes: Empty' : 'Empty Fast_Nodes'}</button>
+        <button class="${sim.emptyAwgPool ? 'btn-warn' : 'btn-subtle'}" data-act="toggle-empty-awg">${sim.emptyAwgPool ? 'Reserve: Empty' : 'Empty Reserve'}</button>
+      </div>
+    </div>`;
+  }
+
+  function renderOrderedRules(variant) {
+    const model = buildYamlModel(state.cfg);
+    const q = state.ruleFilter.trim().toLowerCase();
+    const list = model.rules.filter(r => !q || r.raw.toLowerCase().includes(q));
+    return `<div class="s-row" style="justify-content:space-between">
+      <div class="s-row">
+        <span class="s-pill sky">First matching rule wins</span>
+        <span style="font-size:12.5px;color:var(--muted)">Top-to-bottom execution order in <code class="mono">rules:</code></span>
+      </div>
+      <input type="text" style="width:220px" value="${esc(state.ruleFilter)}" placeholder="Filter rules…" data-role="rule-filter-${variant}">
+    </div>
+    <table class="rule-table">
+      <thead><tr><th style="width:42px">#</th><th>Expression</th><th style="width:140px">Destination</th><th style="width:86px">Order</th><th style="width:66px">YAML</th></tr></thead>
+      <tbody>${list.map((r, idx) => {
+        const cardIdx = r.kind === 'card' ? state.cfg.cards.findIndex(c => c.id === r.id) : -1;
+        return `<tr class="${state.activeLine === r.line ? 'is-sel' : ''}" data-act="select-line" data-line="${r.line}">
+          <td class="mono" style="color:var(--faint)">${idx + 1}</td>
+          <td class="mono">${esc(r.raw)}</td>
+          <td>${r.kind === 'card' ? `<select class="lane-select" data-act="card-lane" data-id="${r.id}">
+              <option value="direct" ${r.lane === 'direct' ? 'selected' : ''}>Direct</option>
+              <option value="vpn" ${r.lane === 'vpn' ? 'selected' : ''}>Smart VPN</option>
+              <option value="block" ${r.lane === 'block' ? 'selected' : ''}>Block</option>
+            </select>` : `<span class="s-pill ${laneTone(r.lane)}">${esc(r.target)}</span>`}</td>
+          <td>${r.movable ? `<div class="s-row-nowrap">
+            <button class="btn-icon" style="width:26px;height:26px" title="Move rule up" ${cardIdx <= 0 ? 'disabled' : ''} data-act="reorder-card" data-id="${r.id}" data-dir="-1">${IC.up}</button>
+            <button class="btn-icon" style="width:26px;height:26px" title="Move rule down" ${cardIdx >= state.cfg.cards.length - 1 ? 'disabled' : ''} data-act="reorder-card" data-id="${r.id}" data-dir="1">${IC.down}</button>
+          </div>` : `<span style="font-size:12px;color:var(--faint)">${r.kind === 'catchall' ? 'Last' : 'Fixed'}</span>`}</td>
+          <td><button class="svc-line" data-act="inspect-line" data-line="${r.line}" data-v="${variant}">L${r.line}</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  }
+
+  function renderCatchAllRow(variant) {
+    const model = buildYamlModel(state.cfg);
+    const ln = model.map.cards.catchall;
+    return `<div class="catchall-row">
+      <span class="s-dot ${laneTone(state.cfg.catchAllLane)}"></span>
+      <strong>Unmatched traffic</strong>
+      <span class="muted-desc">Everything not matched above (<code class="mono">MATCH</code>) goes to</span>
+      <select class="lane-select" aria-label="Unmatched traffic destination" data-act="set-catchall">
+        <option value="vpn" ${state.cfg.catchAllLane === 'vpn' ? 'selected' : ''}>Smart VPN</option>
+        <option value="direct" ${state.cfg.catchAllLane === 'direct' ? 'selected' : ''}>Direct · ISP</option>
+        <option value="block" ${state.cfg.catchAllLane === 'block' ? 'selected' : ''}>Block</option>
+      </select>
+      <button class="svc-line" data-act="inspect-line" data-line="${ln}" data-v="${variant}">L${ln}</button>
+    </div>`;
+  }
+
+  function renderRoutingLanes(variant, hasInspector) {
+    const cfg = state.cfg, reg = REGIONS[cfg.region];
+    const model = buildYamlModel(cfg);
+    const lanes = [
+      { id: 'direct', title: 'Direct · ISP', dot: 'sage' },
+      { id: 'vpn', title: 'Smart VPN', dot: 'rose' },
+      { id: 'block', title: 'Block', dot: 'coral' },
+    ];
+    return `<div class="quick-add">
+      <input type="text" placeholder="Domain, IP or port… (e.g. chatgpt.com)" data-role="add-input-${variant}">
+      <select data-role="add-lane-${variant}"><option value="vpn">Smart VPN</option><option value="direct">Direct</option><option value="block">Block</option></select>
+      <button class="btn-tonal" data-act="add-rule" data-v="${variant}">+ Add rule</button>
+      ${['chatgpt.com', 't.me', 'github.com'].map(h => `<button class="btn-subtle" data-act="quick-add" data-host="${h}">+ ${h}</button>`).join('')}
+    </div>
+    <div class="lanes-grid ${hasInspector ? 'with-insp' : ''}">${lanes.map(l => {
+      const items = cfg.cards.filter(c => c.active !== false && c.lane === l.id);
+      return `<section class="lane-col" aria-label="${l.title}">
+        <div class="lane-head"><span class="s-dot ${l.dot}"></span><span>${l.title}</span><span class="lane-cnt">${items.length}</span></div>
+        ${items.map(c => {
+          const ln = model.map.cards[c.id];
+          const title = c.id === 'banks' ? reg.localName : c.title;
+          const desc = c.id === 'banks' ? reg.localDesc : c.desc;
+          return `<article class="svc-card ${state.activeLine === ln ? 'is-sel' : ''}" data-act="select-line" data-line="${ln}">
+            <div class="svc-top">
+              <span class="svc-title">${esc(title)}</span>
+              <span class="s-pill" style="font-size:11px">${c.ruleCount || 1} rule${(c.ruleCount || 1) > 1 ? 's' : ''}</span>
+              ${c.custom ? `<button class="btn-icon" style="width:24px;height:24px" title="Remove rule" data-act="remove-card" data-id="${c.id}">${IC.x}</button>` : ''}
+            </div>
+            <div class="svc-desc">${esc(desc)}</div>
+            <div class="svc-foot">
+              <select class="lane-select" aria-label="Destination for ${esc(title)}" data-act="card-lane" data-id="${c.id}">
+                <option value="direct" ${c.lane === 'direct' ? 'selected' : ''}>Direct</option>
+                <option value="vpn" ${c.lane === 'vpn' ? 'selected' : ''}>Smart VPN</option>
+                <option value="block" ${c.lane === 'block' ? 'selected' : ''}>Block</option>
+              </select>
+              <button class="svc-line" title="Inspect in YAML" data-act="inspect-line" data-line="${ln}" data-v="${variant}">L${ln}</button>
+            </div>
+          </article>`;
+        }).join('')}
+        ${l.id === 'block' && cfg.cards.find(c => c.id === 'ads')?.active === false ?
+          `<button class="ghost-add" data-act="enable-ads">+ Block Ads & Trackers</button>` : ''}
+      </section>`;
+    }).join('')}</div>
+    ${renderCatchAllRow(variant)}
+    <div class="s-row">
+      <span style="font-size:12.5px;font-weight:620;color:var(--muted)">Curated .mrs packs:</span>
+      ${cfg.packs.map(pk => `<button class="btn-subtle ${pk.active ? 'is-active' : ''}" aria-pressed="${pk.active}" data-act="toggle-pack" data-id="${pk.id}">
+        <span class="s-dot ${pk.active ? laneTone(pk.lane) : ''}" style="${!pk.active ? 'background:var(--faint)' : ''}"></span>${esc(pk.name)}
+      </button>`).join('')}
+    </div>`;
+  }
+
+  /* Variant C Essentials: Task-oriented searchable service list instead of 3-column Kanban */
+  function renderEssentialsList() {
+    const cfg = state.cfg, reg = REGIONS[cfg.region];
+    const model = buildYamlModel(cfg);
+    const q = state.serviceSearch.trim().toLowerCase();
+    const visible = cfg.cards.filter(c => {
+      if (c.active === false) return false;
+      const title = (c.id === 'banks' ? reg.localName : c.title).toLowerCase();
+      const desc = (c.id === 'banks' ? reg.localDesc : c.desc).toLowerCase();
+      return !q || title.includes(q) || desc.includes(q) || c.ruleVal.toLowerCase().includes(q);
+    });
+    return `<div class="quick-add">
+      <input type="text" placeholder="Search services or add domain (e.g. chatgpt.com)…" value="${esc(state.serviceSearch)}" data-role="ess-search">
+      <select data-role="add-lane-C"><option value="vpn">Smart VPN</option><option value="direct">Direct</option><option value="block">Block</option></select>
+      <button class="btn-tonal" data-act="add-rule" data-v="C">+ Add domain</button>
+    </div>
+    <div class="essentials-list">
+      ${visible.map(c => {
+        const ln = model.map.cards[c.id];
+        const title = c.id === 'banks' ? reg.localName : c.title;
+        const desc = c.id === 'banks' ? reg.localDesc : c.desc;
+        return `<div class="ess-row ${state.activeLine === ln ? 'is-sel' : ''}" data-act="select-line" data-line="${ln}">
+          <div class="ess-info">
+            <div class="ess-title">${esc(title)} <span class="s-pill" style="font-size:11px">${c.ruleCount || 1} rule${(c.ruleCount || 1) > 1 ? 's' : ''}</span></div>
+            <div class="ess-desc">${esc(desc)} · <code class="mono">${esc(c.id === 'banks' ? reg.geosite : c.ruleVal)}</code></div>
+          </div>
+          <div class="dest-seg" role="group" aria-label="Route for ${esc(title)}">
+            ${['direct', 'vpn', 'block'].map(l => `<button class="${c.lane === l ? 'sel-' + l : ''}" data-act="set-card-lane-btn" data-id="${c.id}" data-to="${l}">${laneName(l)}</button>`).join('')}
+          </div>
+          <button class="svc-line" data-act="inspect-line" data-line="${ln}" data-v="C">L${ln}</button>
+          ${c.custom ? `<button class="btn-icon" style="width:26px;height:26px" title="Remove" data-act="remove-card" data-id="${c.id}">${IC.x}</button>` : ''}
+        </div>`;
+      }).join('')}
+      ${cfg.cards.find(c => c.id === 'ads')?.active === false ? `<div class="ess-row">
+        <div class="ess-info"><div class="ess-title" style="color:var(--muted)">Ads & Trackers (disabled)</div><div class="ess-desc">Known advertising and telemetry domains</div></div>
+        <button class="btn-tonal" data-act="enable-ads">+ Enable Ad Block</button>
+      </div>` : ''}
+    </div>
+    ${renderCatchAllRow('C')}
+    <div class="s-row">
+      <span style="font-size:12.5px;font-weight:620;color:var(--muted)">Curated .mrs packs:</span>
+      ${cfg.packs.map(pk => `<button class="btn-subtle ${pk.active ? 'is-active' : ''}" aria-pressed="${pk.active}" data-act="toggle-pack" data-id="${pk.id}">
+        <span class="s-dot ${pk.active ? laneTone(pk.lane) : ''}" style="${!pk.active ? 'background:var(--faint)' : ''}"></span>${esc(pk.name)}
+      </button>`).join('')}
+    </div>`;
+  }
+
+  function renderProtectionView(variant) {
+    const p = state.cfg.protection, reg = REGIONS[state.cfg.region];
+    const m = buildYamlModel(state.cfg).map.settings;
+    const sw = (key, title, desc, labIdx, line, warn) => `<div class="setting-row ${warn ? 'warn-row' : ''}" data-act="select-line" data-line="${line}">
+      <div class="setting-info">
+        <div class="setting-name">${title}${warn ? `<span class="s-pill amber">Leak Risk</span>` : ''}</div>
+        <div class="setting-desc">${desc}</div>
+      </div>
+      <div class="setting-ctrl">
+        <button class="btn-subtle" style="padding:3px 8px;font-size:12px" data-act="open-lab" data-lab="${labIdx}">Why?</button>
+        <button class="svc-line" data-act="inspect-line" data-line="${line}" data-v="${variant}">L${line}</button>
+        <button class="sw-btn" role="switch" aria-checked="${p[key]}" aria-label="${title}" data-act="toggle-prot" data-key="${key}"></button>
+      </div>
+    </div>`;
+    return `<div class="settings-group">
+      <div class="settings-group-head"><span>Protection</span><span>Leak safety & protocol policy</span></div>
+      ${sw('noLeak', 'Block traffic when proxy pools are empty', 'Sets empty-fallback: REJECT on dynamic groups so empty pools never fall back to your ISP.', 3, m.noLeak, !p.noLeak)}
+      ${sw('blockQuic', 'Block UDP/443 (QUIC)', 'Rejects UDP 443 before GeoIP so browsers retry over TCP without extra DNS lookups.', 2, m.blockQuic, false)}
+      ${sw('mtproto', 'Exclude Telegram from TLS sniffing', 'Skips Telegram IP ranges in TLS sniffer so MTProto connections do not stall.', 4, m.mtproto, false)}
+    </div>
+    <div class="two-col">
+      <div class="settings-group">
+        <div class="settings-group-head"><span>DNS</span><button class="svc-line" data-act="inspect-line" data-line="${m.dotDns}" data-v="${variant}">L${m.dotDns}</button></div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">DNS transport</div>
+            <div class="setting-desc">DoT (port 853) reduces mobile wake-ups; DoH works where port 853 is blocked.</div>
+          </div>
+          <div class="seg">
+            <button class="${p.dotDns ? 'is-active' : ''}" data-act="set-dns-mode" data-dot="true">DoT</button>
+            <button class="${!p.dotDns ? 'is-active' : ''}" data-act="set-dns-mode" data-dot="false">DoH</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Regional Split-DNS (${state.cfg.region.toUpperCase()})</div>
+            <div class="setting-desc mono">${esc(reg.dns)} · Bootstrap: ${esc(p.bootstrap)}</div>
+          </div>
+          <button class="btn-subtle" style="padding:3px 8px;font-size:12px" data-act="open-lab" data-lab="5">Why?</button>
+        </div>
+      </div>
+      <div class="card-clean">
+        <div class="s-row"><strong>TUN & Network</strong><button class="svc-line" data-act="inspect-line" data-line="${m.stack}" data-v="${variant}">L${m.stack}</button></div>
+        <div class="field-grid">
+          <div class="field"><label>TUN Stack</label><select data-act="set-prot" data-key="stack">${['mixed','system','gvisor'].map(v => `<option ${p.stack===v?'selected':''}>${v}</option>`).join('')}</select></div>
+          <div class="field"><label>MTU</label><input type="number" value="${p.mtu}" min="576" max="65535" data-act="set-prot" data-key="mtu"></div>
+        </div>
+        <div class="s-row" style="padding-top:2px">
+          <span style="font-size:12px;color:var(--muted)">Fake-IP filter:</span>
+          ${[['fakeIpHotel','Hotel Wi-Fi'],['fakeIpStun','Time & STUN'],['fakeIpConsoles','Consoles']].map(([k, lbl]) =>
+            `<button class="btn-subtle ${p[k] ? 'is-active' : ''}" aria-pressed="${p[k]}" data-act="toggle-prot" data-key="${k}">${lbl}</button>`
+          ).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderGroupsView(variant) {
+    const cfg = state.cfg, m = buildYamlModel(cfg).map.groups;
+    return `<div class="settings-group">
+      <div class="settings-group-head"><span>Proxy Groups (${cfg.groups.length})</span><span class="s-pill ${cfg.protection.noLeak ? 'sage' : 'amber'}">${cfg.protection.noLeak ? 'Empty → REJECT' : 'Empty → COMPATIBLE'}</span></div>
+      ${cfg.groups.map((g, i) => `<div class="setting-row" data-act="select-line" data-line="${m[g.name]}">
+        <div class="setting-info">
+          <div class="setting-name mono">${esc(g.name)}</div>
+          <div class="setting-desc">interval: ${g.interval}s ${g.filter ? '· filter: ' + esc(g.filter) : '· chains Fast_Nodes → AmneziaWG'}</div>
+        </div>
+        <select class="lane-select" aria-label="Strategy for ${esc(g.name)}" data-act="set-group-type" data-idx="${i}">
+          ${['fallback', 'url-test', 'load-balance', 'select'].map(st => `<option ${g.type === st ? 'selected' : ''}>${st}</option>`).join('')}
+        </select>
+        <button class="svc-line" data-act="inspect-line" data-line="${m[g.name]}" data-v="${variant}">L${m[g.name]}</button>
+      </div>`).join('')}
+    </div>
+    ${renderSimulationSandbox()}`;
+  }
+
+  function renderRouteLabView(variant) {
+    const cfg = state.cfg, sim = state.sim, reg = REGIONS[cfg.region];
+    const trM = traceDomain(state.traceTarget, cfg, sim, 'mihomo');
+    const trC = traceDomain(state.traceTarget, cfg, sim, 'concord');
+    const tr = state.core === 'concord' ? trC : trM;
+    const differ = state.core === 'both' && trM.final !== trC.final;
+    return `<div class="card-clean">
+      <div class="s-row">
+        <input type="text" style="flex:1 1 220px;background:var(--s0)" value="${esc(state.traceTarget)}" placeholder="Domain, IP or port (e.g. youtube.com:443/udp)" data-role="trace-input-${variant}">
+        <button class="btn-primary" data-act="run-trace" data-v="${variant}">Trace</button>
+        ${reg.probes.map(h => `<button class="btn-subtle" data-act="trace-sample" data-host="${h}">${h}</button>`).join('')}
+      </div>
+      <div class="s-row" style="padding:8px 10px;border-radius:9px;background:var(--s0);border:1px solid var(--hairline)">
+        <span class="s-dot ${tr.leaked ? 'amber' : laneTone(tr.lane)}"></span>
+        <strong class="mono">${esc(tr.target)} → ${laneName(tr.lane)} → ${esc(tr.final)}</strong>
+        ${differ ? `<span class="s-pill amber">Concord: ${esc(trC.final)}</span>` : ''}
+        <span class="s-pill">Rule #${tr.ruleIndex} · L${tr.line} · Offline estimate</span>
+        <span class="s-spacer"></span>
+        ${['direct', 'vpn', 'block'].map(l => `<button class="btn-subtle" style="padding:3px 8px;font-size:12px" data-act="override-host" data-host="${esc(tr.host)}" data-to="${l}">→ ${laneName(l)}</button>`).join('')}
+        <button class="btn-tonal" data-act="inspect-line" data-line="${tr.line}" data-v="${variant}">View rule</button>
+      </div>
+      ${renderHighwaySvg(tr)}
+      <div class="trace-steps">
+        <div class="trace-step"><strong>1 · Fake-IP</strong><span class="mono">${tr.lane === 'direct' ? 'Bypassed' : '198.18.0.14'}</span></div>
+        <div class="trace-step"><strong>2 · Sniffer</strong>${cfg.protection.mtproto ? 'TLS active · MTProto skip' : 'TLS inspect all'}</div>
+        <div class="trace-step"><strong>3 · DNS</strong><span class="mono">${esc(tr.dns)}</span></div>
+        <div class="trace-step"><strong>4 · Winning Rule</strong><span class="mono">${esc(tr.rule)}</span></div>
+        <div class="trace-step"><strong>5 · Group Chain</strong><span class="mono">${esc(tr.chain.join(' → '))}</span></div>
+        <div class="trace-step"><strong>6 · Core Check</strong>Mihomo: <span class="mono">${esc(trM.final)}</span> · Concord: <span class="mono">${esc(trC.final)}</span></div>
+      </div>
+    </div>
+    ${renderSimulationSandbox()}
+    <div class="card-clean">
+      <div class="s-row">
+        <strong>Batch Comparison Report</strong>
+        ${Object.keys(BATCH_SCENARIOS).map(name => `<button class="btn-subtle" data-act="run-batch" data-name="${esc(name)}">${name}</button>`).join('')}
+      </div>
+      <table class="rule-table">
+        <thead><tr><th>Target</th><th>Rule</th><th>Mihomo</th><th>Concord</th><th>Override</th></tr></thead>
+        <tbody>${state.batchTargets.map(h => {
+          const m = traceDomain(h, cfg, sim, 'mihomo'), c = traceDomain(h, cfg, sim, 'concord');
+          return `<tr>
+            <td class="mono">${esc(h)}</td>
+            <td class="mono">L${m.line}</td>
+            <td><span class="s-pill ${m.leaked ? 'amber' : laneTone(m.lane)} mono">${esc(m.final)}</span></td>
+            <td><span class="s-pill ${c.leaked ? 'amber' : laneTone(c.lane)} mono">${esc(c.final)}</span></td>
+            <td><div class="s-row-nowrap">${['direct','vpn','block'].map(l => `<button class="btn-subtle" style="padding:2px 7px;font-size:11.5px" data-act="override-host" data-host="${esc(m.host)}" data-to="${l}">${laneName(l)}</button>`).join('')}</div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+  }
+
+  function renderDiagnosticsView(variant) {
+    const cfg = state.cfg, sim = state.sim;
+    const findings = getFindings(cfg);
+    const resM = resolveVpnForCore(cfg, sim, 'mihomo');
+    const resC = resolveVpnForCore(cfg, sim, 'concord');
+    const thvBadge = {
+      not_run: ['Not run', ''],
+      passed: ['Passed', 'sage'],
+      outdated: ['Outdated (config changed)', 'amber'],
+      unavailable: ['Unavailable (no companion)', ''],
+    }[state.connected ? state.thv1Status : 'unavailable'];
+    return `<div class="settings-group">
+      <div class="settings-group-head"><span>1 · Studio Linter</span><span class="s-pill ${findings.some(f => f.sev === 'warn') ? 'amber' : 'sage'}">${findings.length ? findings.length + ' findings' : 'Passed'}</span></div>
+      ${!findings.length ? `<div class="setting-row"><span class="s-dot sage"></span><span>No shadowing, leak, or syntax hazards found.</span></div>` :
+        findings.map((f, i) => `<div class="setting-row ${f.sev === 'warn' ? 'warn-row' : ''}">
+          <span class="s-dot ${f.sev === 'warn' ? 'amber' : 'sky'}"></span>
+          <div class="setting-info"><div class="setting-name">${esc(f.text)}</div></div>
+          <button class="svc-line" data-act="inspect-line" data-line="${f.line}" data-v="${variant}">L${f.line}</button>
+          <button class="btn-tonal" data-act="fix-finding" data-idx="${i}">Fix</button>
+        </div>`).join('')}
+    </div>
+    <div class="two-col">
+      <div class="card-clean">
+        <div class="s-row"><strong>2 · ProfileCompiler (Mihomo)</strong><span class="s-spacer s-pill sage">Passed</span></div>
+        <div class="mono" style="font-size:12px;color:var(--muted)">Smart_VPN → ${esc(resM.chain.slice(1).join(' → '))}<br>Fast_Nodes → ${sim.emptyFastPool ? (cfg.protection.noLeak ? 'REJECT' : 'COMPATIBLE') : 'VLESS-Alex_NL · TrustTunnel-FI'}</div>
+      </div>
+      <div class="card-clean">
+        <div class="s-row"><strong>2 · ProfileCompiler (Concord)</strong><span class="s-spacer s-pill sage">Passed</span></div>
+        <div class="mono" style="font-size:12px;color:var(--muted)">Smart_VPN → ${esc(resC.chain.slice(1).join(' → '))}<br>Fast_Nodes → ${sim.emptyFastPool ? (cfg.protection.noLeak ? 'REJECT' : 'COMPATIBLE') : 'VLESS-Alex_NL · Naive-SE'}</div>
+      </div>
+    </div>
+    <div class="card-clean">
+      <div class="s-row">
+        <strong>3 · Native Core THV1 Verification</strong>
+        <span class="s-pill ${thvBadge[1]}">${thvBadge[0]}</span>
+        <button class="btn-primary s-spacer" ${!state.connected ? 'disabled' : ''} data-act="run-thv1">Run native THV1 check</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted)">${state.connected ? 'Runs real Mihomo/Concord THV1 validation via local TunHub companion without auto-fetching remote providers.' : 'Switch preview mode above to "Connected to TunHub" to simulate native THV1 verification.'}</p>
+    </div>`;
+  }
+
+  function renderExtensionsView() {
+    const cfg = state.cfg;
+    return `<div class="settings-group">
+      <div class="settings-group-head"><span>Extension Packs (extension-pack-v1)</span><span>${cfg.packs.filter(p => p.active).length} active</span></div>
+      ${cfg.packs.map(pk => `<div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-name">${esc(pk.name)} <span class="s-pill ${laneTone(pk.lane)}">${laneName(pk.lane)}</span></div>
+          <div class="setting-desc">${esc(pk.desc)}</div>
+        </div>
+        <button class="sw-btn" role="switch" aria-checked="${pk.active}" aria-label="${pk.name}" data-act="toggle-pack" data-id="${pk.id}"></button>
+      </div>`).join('')}
+    </div>`;
+  }
+
+  function renderProfilesView() {
+    const cfg = state.cfg;
+    const presets = [
+      ['Daily Driver', 'Local services and game downloads Direct; unmatched traffic via Smart VPN.'],
+      ['Ghost Mode', 'Route local services via Smart VPN and enable AdBlock.'],
+      ['Gamer Zero-Lag', 'Allow UDP/443 QUIC and use url-test fastest server selection.'],
+      ['Battery Saver', 'Use DoT DNS and calm health-check intervals.'],
+    ];
+    return `<div class="two-col">
+      <div class="card-clean">
+        <strong>Region</strong>
+        <div class="s-row">${Object.entries(REGIONS).map(([id, r]) =>
+          `<button class="btn-subtle ${cfg.region === id ? 'is-active' : ''}" aria-pressed="${cfg.region === id}" data-act="set-region" data-region="${id}">${r.name}</button>`
+        ).join('')}</div>
+        <strong style="margin-top:4px">Starter Recipes</strong>
+        ${presets.map(([name, desc]) => `<div class="setting-row" style="padding:8px 4px;cursor:pointer" data-act="apply-preset" data-preset="${name}">
+          <div class="setting-info"><div class="setting-name">${name} ${cfg.preset === name ? '<span class="s-pill rose">Active</span>' : ''}</div><div class="setting-desc">${desc}</div></div>
+        </div>`).join('')}
+      </div>
+      <div class="card-clean">
+        <div class="s-row"><strong>Snapshots & Transfers</strong><button class="btn-tonal s-spacer" data-act="open-export">${IC.download} Import / Export…</button></div>
+        <div class="s-row">
+          <input type="text" placeholder="Snapshot name…" style="flex:1" data-role="snap-name">
+          <button class="btn-subtle" data-act="save-snap">Save</button>
+        </div>
+        ${cfg.snapshots.map(s => `<div class="setting-row" style="padding:7px 4px">
+          <div class="setting-info"><div class="setting-name">${esc(s.name)}</div><div class="setting-desc">${s.ts}</div></div>
+          <button class="btn-subtle" data-act="toast-msg" data-msg="Loaded snapshot: ${esc(s.name)}">Load</button>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderGuidesView(labIdx, broken, variant) {
+    const lab = LABS[labIdx] || LABS[0];
+    return `<div class="two-col" style="grid-template-columns:240px minmax(0,1fr)">
+      <div class="card-clean" style="padding:8px;gap:4px">
+        ${LABS.map((l, i) => `<button class="nav-item ${i === labIdx ? 'is-active' : ''}" data-act="set-lab" data-v="${variant}" data-idx="${i}">
+          <span style="text-align:left"><strong style="display:block;font-size:12.5px">${l.title}</strong><span style="font-size:11.5px;color:var(--muted);font-weight:450">${l.sub}</span></span>
+        </button>`).join('')}
+      </div>
+      <div class="card-clean">
+        <div class="s-row"><strong>${lab.title}</strong><button class="btn-tonal s-spacer" data-act="toggle-lab-broken" data-v="${variant}">${broken ? 'Restore healthy flow' : 'Compare misconfigured'}</button></div>
+        <div style="background:var(--s0);border:1px solid var(--hairline);border-radius:10px;padding:14px">
+          <svg viewBox="0 0 600 100" style="width:100%;height:auto;max-height:100px;display:block">
+            <path class="hw-wire ${broken ? 'block' : 'direct'} hot" d="M60 50 H540"/>
+            <path class="hw-flow" stroke="${broken ? 'var(--coral)' : 'var(--sage)'}" d="M60 50 H540"/>
+            ${['App', broken ? 'Misconfigured' : 'TunHub Policy', broken ? 'Leak / Stall' : 'Safe Route'].map((t, i) =>
+              `<g transform="translate(${90 + i * 210},50)" text-anchor="middle"><rect class="hw-node ${i === 2 ? (broken ? 'block' : 'direct') : ''}" x="-72" y="-22" width="144" height="44" rx="10"/><text class="hw-t" y="4">${t}</text></g>`
+            ).join('')}
+          </svg>
+        </div>
+        <p style="font-size:13px;color:var(--muted)">${broken ? lab.broken : lab.ok}</p>
+        <span style="font-size:12px;color:var(--faint)">Educational preview only — leaves your configuration untouched.</span>
+      </div>
+    </div>`;
+  }
+
+  function renderSessionRibbon() {
+    if (!state.connected) return '';
+    return `<div class="session-ribbon">
+      <span class="s-dot sky"></span>
+      <strong>Connected to TunHub · Concord</strong>
+      <span style="color:var(--muted)">Real proxy names loaded (no secrets) · ${isModified() ? 'Pending changes ready' : 'In sync with TunHub'}</span>
+      <button class="btn-subtle s-spacer" style="padding:3px 9px;font-size:12px" data-act="open-export">Export copy</button>
+    </div>`;
+  }
+
+  function renderPrimaryCta() {
+    if (state.connected) return `<button class="btn-primary" data-act="apply-tunhub">${IC.check} Apply &amp; Return</button>`;
+    return `<button class="btn-primary" data-act="open-export">${IC.download} Export</button>`;
+  }
+
+  function renderOverlays() {
+    let html = '';
+    if (state.settingsOpen) {
+      html += `<div class="s-popover" role="menu">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--faint);padding:2px 6px">Preferences</div>
+        <button class="nav-item" data-act="toggle-explain">Explain language <strong class="s-spacer">${state.explainLang.toUpperCase()}</strong></button>
+        <button class="nav-item" data-act="toggle-theme">Switch Dark / Light theme</button>
+        <button class="nav-item" data-act="open-shortcuts">${IC.help} Keyboard Shortcuts <span class="s-spacer kbd-key">?</span></button>
+        ${!state.connected ? `<button class="nav-item" data-act="toast-msg" data-msg="Opens TunHub Plugins Hub">TunHub Plugins Hub</button>` : ''}
+      </div>`;
+    }
+    if (state.modal === 'shortcuts') {
+      html += `<div class="s-modal-back" data-act="close-modal-backdrop"><div class="s-modal">
+        <div class="s-row"><strong>Keyboard Shortcuts</strong><button class="btn-icon s-spacer" data-act="close-modal">${IC.x}</button></div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px">
+          <span class="kbd-key">/</span><span>Focus domain tracer</span>
+          <span class="kbd-key">X</span><span>Toggle YAML Inspector / Split / Tools</span>
+          <span class="kbd-key">Ctrl + Z</span><span>Undo config change</span>
+          <span class="kbd-key">Ctrl + Shift + Z</span><span>Redo config change</span>
+          <span class="kbd-key">?</span><span>Show / hide shortcuts</span>
+          <span class="kbd-key">Esc</span><span>Close overlay or popover</span>
+        </div>
+      </div></div>`;
+    } else if (state.modal === 'export') {
+      html += `<div class="s-modal-back" data-act="close-modal-backdrop"><div class="s-modal">
+        <div class="s-row"><strong>Export / Import base.yml</strong><button class="btn-icon s-spacer" data-act="close-modal">${IC.x}</button></div>
+        <div class="field"><label>Export format</label><select><option>Exact Lossless</option><option>Clean</option><option>Commented EN</option><option>Commented RU</option></select></div>
+        <div class="s-row">
+          <button class="btn-primary" data-act="toast-msg" data-msg="Downloaded base.yml">${IC.download} Download base.yml</button>
+          <button class="btn-subtle" data-act="toast-msg" data-msg="Copied base.yml to clipboard">Copy YAML</button>
+          <button class="btn-tonal" data-act="toast-msg" data-msg="Saved directly to TunHub Templates">Save to TunHub</button>
+        </div>
+      </div></div>`;
+    } else if (state.modal === 'lab') {
+      const lab = LABS[state.modalLabIdx] || LABS[0];
+      html += `<div class="s-modal-back" data-act="close-modal-backdrop"><div class="s-modal">
+        <div class="s-row"><strong>${lab.title}</strong><span class="s-pill rose">${lab.sub}</span><button class="btn-icon s-spacer" data-act="close-modal">${IC.x}</button></div>
+        <p style="font-size:13.5px;color:var(--muted)">${lab.ok}</p>
+        <div style="background:var(--s0);border:1px solid var(--hairline);border-radius:10px;padding:10px;font-size:12.8px;color:var(--amber)"><strong>If misconfigured:</strong> ${lab.broken}</div>
+      </div></div>`;
+    }
+    return html;
+  }
+
+  /* ==================== VARIANT A: STUDIO (RECOMMENDED) ==================== */
+  function renderA() {
+    const cfg = state.cfg, va = state.a;
+    const findings = getFindings(cfg);
+    const model = buildYamlModel(cfg);
+    const tr = traceDomain(state.traceTarget, cfg, state.sim);
+    const navItems = [
+      { head: 'Configure' },
+      { id: 'routing', label: 'Routing', ic: IC.route, badge: model.rules.length },
+      { id: 'protection', label: 'Protection & DNS', ic: IC.shield, badge: !cfg.protection.noLeak ? '!' : '', warn: !cfg.protection.noLeak },
+      { id: 'groups', label: 'Proxy Groups', ic: IC.layers, badge: cfg.groups.length },
+      { id: 'extensions', label: 'Extensions', ic: IC.puzzle, badge: cfg.packs.filter(p => p.active).length },
+      { head: 'Verify' },
+      { id: 'lab', label: 'Route Lab', ic: IC.radar, badge: simIsActive() ? 'SIM' : '', warn: simIsActive() },
+      { id: 'diagnostics', label: 'Diagnostics', ic: IC.activity, badge: findings.length || 'OK', warn: findings.some(f => f.sev === 'warn') },
+      { head: 'Files' },
+      { id: 'profiles', label: 'Profiles & Import', ic: IC.folder },
+    ];
+    const titles = {
+      routing: ['Routing', 'Visual lanes and ordered YAML rules'],
+      protection: ['Protection & DNS', 'Leak prevention, protocol rules, DNS & TUN'],
+      groups: ['Proxy Groups', 'Group strategies & failover simulation sandbox'],
+      extensions: ['Extensions', 'Local extension-pack-v1 routing modules'],
+      lab: ['Route Lab', 'Single & batch trace, flow map & simulation sandbox'],
+      diagnostics: ['Diagnostics', 'Studio Linter, ProfileCompiler & native THV1'],
+      profiles: ['Profiles & Import', 'Regions, starter recipes, snapshots & transfers'],
+      guides: ['Animated Guides', 'On-demand conceptual explainers'],
+    };
+    let mainBody = '';
+    if (va.nav === 'routing') mainBody = va.sub === 'lanes' ? renderRoutingLanes('A', va.inspector) : renderOrderedRules('A');
+    else if (va.nav === 'protection') mainBody = renderProtectionView('A');
+    else if (va.nav === 'groups') mainBody = renderGroupsView('A');
+    else if (va.nav === 'lab') mainBody = renderRouteLabView('A');
+    else if (va.nav === 'diagnostics') mainBody = renderDiagnosticsView('A');
+    else if (va.nav === 'extensions') mainBody = renderExtensionsView();
+    else if (va.nav === 'profiles') mainBody = renderProfilesView();
+    else mainBody = renderGuidesView(va.labIdx, va.labBroken, 'A');
+
+    return `${renderSessionRibbon()}
+    <header class="s-topbar">
+      <button class="btn-icon" title="Toggle sidebar" data-act="a-toggle-rail">${IC.panelL}</button>
+      <div class="s-brand"><span class="s-brand-mark">${MARK_SVG}</span><span>TunHub Studio</span></div>
+      <span class="doc-status"><code class="mono">base.yml</code><span class="s-dot ${isModified() ? 'amber' : 'sage'}"></span>${isModified() ? 'Modified' : 'Saved'}</span>
+      <select aria-label="Region" style="height:30px;min-height:30px;padding:0 18px 0 8px" data-act="select-region">
+        ${Object.keys(REGIONS).map(id => `<option value="${id}" ${cfg.region===id?'selected':''}>${id.toUpperCase()}</option>`).join('')}
+      </select>
+      <div class="omnibar-wrap">
+        <span class="omnibar-ic">${IC.search}</span>
+        <input class="omnibar" type="text" placeholder="Trace domain or IP… (discord.com)" value="${esc(state.traceTarget)}" data-role="omni-A">
+        <button class="btn-tonal omnibar-btn" data-act="a-omni-trace">Trace</button>
+        ${va.omniOpen ? `<div class="trace-popover">
+          <div class="s-row">
+            <span class="s-dot ${tr.leaked ? 'amber' : laneTone(tr.lane)}"></span>
+            <strong class="mono">${esc(tr.target)} → ${laneName(tr.lane)} → ${esc(tr.final)}</strong>
+            <button class="btn-icon s-spacer" style="width:24px;height:24px" data-act="a-omni-close">${IC.x}</button>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted)">Matched rule #${tr.ruleIndex} · <code class="mono" style="color:var(--primary)">Line ${tr.line}</code> · Offline estimate</div>
+          <div class="s-row">
+            ${['direct', 'vpn', 'block'].map(l => `<button class="btn-subtle" style="padding:3px 8px;font-size:12px" data-act="override-host" data-host="${esc(tr.host)}" data-to="${l}">→ ${laneName(l)}</button>`).join('')}
+            <button class="btn-tonal s-spacer" data-act="inspect-line" data-line="${tr.line}" data-v="A">View rule</button>
+            <button class="btn-subtle" data-act="a-goto" data-nav="lab">Show map</button>
+          </div>
+        </div>` : ''}
+      </div>
+      <div class="s-row-nowrap">
+        <button class="btn-icon" title="Undo (Ctrl+Z)" ${!state.past.length ? 'disabled' : ''} data-act="undo">${IC.undo}</button>
+        <button class="btn-icon" title="Redo" ${!state.future.length ? 'disabled' : ''} data-act="redo">${IC.redo}</button>
+        <button class="btn-subtle" data-act="a-goto" data-nav="diagnostics">
+          <span class="s-dot ${findings.some(f => f.sev === 'warn') ? 'amber' : 'sage'}"></span>
+          ${findings.length ? findings.length + ' checks' : 'Checks OK'}
+        </button>
+        <button class="btn-subtle ${va.inspector ? 'is-active' : ''}" title="Toggle YAML Inspector (X)" data-act="a-toggle-insp">${IC.panelR} YAML</button>
+        ${renderPrimaryCta()}
+        <button class="btn-icon ${state.settingsOpen ? 'is-active' : ''}" title="Settings" data-act="toggle-settings">${IC.gear}</button>
+      </div>
+    </header>
+    <div class="a-body">
+      <nav class="a-rail ${va.railCollapsed ? 'collapsed' : ''}" aria-label="Studio navigation">
+        ${navItems.map(it => it.head ? `<div class="rail-head">${it.head}</div>` :
+          `<button class="nav-item ${va.nav === it.id ? 'is-active' : ''}" title="${it.label}" data-act="a-goto" data-nav="${it.id}">
+            ${it.ic}<span class="nav-label">${it.label}</span>
+            ${it.badge !== undefined && it.badge !== '' ? `<span class="nav-badge ${it.warn ? 'warn' : ''}">${it.badge}</span>` : ''}
+          </button>`
+        ).join('')}
+        <div class="rail-foot">
+          <button class="nav-item ${va.nav === 'guides' ? 'is-active' : ''}" title="Animated Guides" data-act="a-goto" data-nav="guides">${IC.play}<span class="nav-label">Animated Guides</span></button>
+          <div class="rail-core-full">
+            <div style="font-size:11px;color:var(--faint);padding:2px 4px 4px;font-weight:650">TARGET CORE</div>
+            <div class="seg-core">${['both','mihomo','concord'].map(c =>
+              `<button class="${state.core === c ? 'is-active' : ''}" data-act="set-core" data-core="${c}">${c === 'both' ? 'Both' : c[0].toUpperCase() + c.slice(1)}</button>`
+            ).join('')}</div>
+          </div>
+          <button class="nav-item rail-core-mini" title="Cycle core (${state.core})" data-act="cycle-core" style="font-family:var(--mono);font-size:11px;font-weight:700">${state.core === 'both' ? 'M+C' : state.core.slice(0, 3).toUpperCase()}</button>
+        </div>
+      </nav>
+      <div class="ws-main">
+        <div class="ws-subbar">
+          <span class="ws-title">${titles[va.nav][0]}</span>
+          <span class="ws-sub">${titles[va.nav][1]}</span>
+          ${va.nav === 'routing' ? `<div class="seg s-spacer">
+            <button class="${va.sub === 'lanes' ? 'is-active' : ''}" data-act="a-sub" data-sub="lanes">Lanes</button>
+            <button class="${va.sub === 'pipeline' ? 'is-active' : ''}" data-act="a-sub" data-sub="pipeline">Ordered Rules (${model.rules.length})</button>
+          </div>` : ''}
+        </div>
+        <div class="ws-scroll">${mainBody}</div>
+      </div>
+      ${va.inspector ? `<div class="resizer-v" data-resize="insp-A" title="Drag to resize inspector"></div>
+      <aside class="s-inspector" style="width:${va.inspWidth}px" aria-label="YAML Inspector">
+        <div class="insp-head">
+          <div class="seg">
+            <button class="${va.inspTab === 'yaml' ? 'is-active' : ''}" data-act="a-insp" data-tab="yaml">YAML</button>
+            <button class="${va.inspTab === 'diff' ? 'is-active' : ''}" data-act="a-insp" data-tab="diff">Diff</button>
+          </div>
+          <button class="btn-icon s-spacer" title="Close Inspector (X)" data-act="a-toggle-insp">${IC.x}</button>
+        </div>
+        <div class="insp-body">${renderYamlPane(va.inspTab, 'A')}</div>
+      </aside>` : ''}
+    </div>
+    ${renderOverlays()}`;
+  }
+
+  /* ==================== VARIANT B: WORKBENCH (VERIFICATION-FIRST) ==================== */
+  function renderB() {
+    const cfg = state.cfg, vb = state.b;
+    const findings = getFindings(cfg);
+    const model = buildYamlModel(cfg);
+    const trM = traceDomain(state.traceTarget, cfg, state.sim, 'mihomo');
+    const trC = traceDomain(state.traceTarget, cfg, state.sim, 'concord');
+    const tr = state.core === 'concord' ? trC : trM;
+    const tabs = [
+      ['routing', 'Routing'],
+      ['protection', 'Protection'],
+      ['groups', 'Groups'],
+      ['diagnostics', findings.length ? `Diagnostics (${findings.length})` : 'Diagnostics'],
+      ['profiles', 'Profiles'],
+      ['extensions', 'Extensions'],
+      ['guides', 'Guides'],
+    ];
+    let mainBody = '';
+    if (vb.nav === 'routing') mainBody = vb.sub === 'lanes' ? renderRoutingLanes('B', vb.yamlSplit) : renderOrderedRules('B');
+    else if (vb.nav === 'protection') mainBody = renderProtectionView('B');
+    else if (vb.nav === 'groups') mainBody = renderGroupsView('B');
+    else if (vb.nav === 'diagnostics') mainBody = renderDiagnosticsView('B');
+    else if (vb.nav === 'profiles') mainBody = renderProfilesView();
+    else if (vb.nav === 'extensions') mainBody = renderExtensionsView();
+    else mainBody = renderGuidesView(vb.labIdx, vb.labBroken, 'B');
+
+    return `${renderSessionRibbon()}
+    <header class="s-topbar">
+      <div class="s-brand"><span class="s-brand-mark">${MARK_SVG}</span><span>TunHub Workbench</span></div>
+      <select aria-label="Region" style="height:28px;min-height:28px;padding:0 16px 0 8px" data-act="select-region">
+        ${Object.keys(REGIONS).map(id => `<option value="${id}" ${cfg.region===id?'selected':''}>${id.toUpperCase()}</option>`).join('')}
+      </select>
+      <span class="s-sep"></span>
+      <div class="s-row-nowrap" style="overflow-x:auto">
+        ${tabs.map(([id, lbl]) => `<button class="${vb.nav === id ? 'is-active' : ''}" data-act="b-goto" data-nav="${id}">${lbl}</button>`).join('')}
+      </div>
+      <div class="s-row-nowrap s-spacer">
+        <button class="btn-icon" title="Undo" ${!state.past.length ? 'disabled' : ''} data-act="undo">${IC.undo}</button>
+        <button class="btn-icon" title="Redo" ${!state.future.length ? 'disabled' : ''} data-act="redo">${IC.redo}</button>
+        <button class="btn-subtle ${vb.yamlSplit ? 'is-active' : ''}" data-act="b-toggle-yaml">${IC.code} YAML</button>
+        ${renderPrimaryCta()}
+        <button class="btn-icon ${state.settingsOpen ? 'is-active' : ''}" data-act="toggle-settings">${IC.gear}</button>
+      </div>
+    </header>
+    <div class="b-strip">
+      <input type="text" style="width:210px;height:30px;min-height:30px;background:var(--s0)" value="${esc(state.traceTarget)}" placeholder="Trace domain or IP…" data-role="trace-input-B">
+      <button class="btn-tonal" style="padding:4px 10px" data-act="run-trace" data-v="B">Trace</button>
+      <button class="btn-subtle" style="padding:4px 10px" data-act="b-toggle-tracepop">
+        <span class="s-dot ${tr.leaked ? 'amber' : laneTone(tr.lane)}"></span>
+        <span class="mono">${esc(tr.host)} → ${esc(tr.final)}</span>
+        <span style="color:var(--faint)">· L${tr.line}</span>
+        ${trM.final !== trC.final ? `<span class="s-pill amber" style="padding:0 6px">Mihomo ≠ Concord</span>` : ''}
+      </button>
+      ${vb.tracePopOpen ? `<div class="trace-popover" style="left:14px;width:480px">
+        <div class="s-row">
+          <strong class="mono">${esc(tr.target)} → ${laneName(tr.lane)} → ${esc(tr.final)}</strong>
+          <button class="btn-icon s-spacer" style="width:24px;height:24px" data-act="b-toggle-tracepop">${IC.x}</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--muted)">Matched rule #${tr.ruleIndex} · <code class="mono">${esc(tr.rule)}</code> · Offline estimate</div>
+        <div style="font-size:12.5px;color:var(--muted)">Mihomo: <code class="mono">${esc(trM.final)}</code> · Concord: <code class="mono">${esc(trC.final)}</code></div>
+        <div class="s-row">
+          <span style="font-size:12px;color:var(--faint)">Change route:</span>
+          ${['direct','vpn','block'].map(l => `<button class="btn-subtle" style="padding:3px 8px;font-size:12px" data-act="override-host" data-host="${esc(tr.host)}" data-to="${l}">→ ${laneName(l)}</button>`).join('')}
+          <button class="btn-tonal s-spacer" data-act="inspect-line" data-line="${tr.line}" data-v="B">View rule</button>
+        </div>
+      </div>` : ''}
+      <span class="s-spacer"></span>
+      <button class="btn-subtle ${vb.batchOpen ? 'is-active' : ''}" data-act="b-toggle-batch">${IC.activity} Run checks</button>
+      <button class="btn-subtle ${vb.simOpen || simIsActive() ? 'is-active' : ''}" data-act="b-toggle-sim">${IC.radar} Simulation${simIsActive() ? ' •' : ''} ${vb.simOpen ? IC.chevU : IC.chevD}</button>
+    </div>
+    ${vb.simOpen ? `<div class="b-sim-drawer">
+      ${renderHighwaySvg(tr)}
+      ${renderSimulationSandbox()}
+    </div>` : ''}
+    ${vb.batchOpen ? `<div class="b-sim-drawer">
+      <div class="s-row">
+        <strong>Check Report · Mihomo vs Concord</strong>
+        ${Object.keys(BATCH_SCENARIOS).map(name => `<button class="btn-subtle" data-act="run-batch" data-name="${esc(name)}">${name}</button>`).join('')}
+        <button class="btn-icon s-spacer" data-act="b-toggle-batch">${IC.x}</button>
+      </div>
+      <table class="rule-table">
+        <thead><tr><th>Target</th><th>Rule</th><th>Mihomo</th><th>Concord</th><th>Override</th></tr></thead>
+        <tbody>${state.batchTargets.map(h => {
+          const m = traceDomain(h, cfg, state.sim, 'mihomo'), c = traceDomain(h, cfg, state.sim, 'concord');
+          return `<tr>
+            <td class="mono">${esc(h)}</td>
+            <td class="mono">L${m.line}</td>
+            <td><span class="s-pill ${m.leaked ? 'amber' : laneTone(m.lane)} mono">${esc(m.final)}</span></td>
+            <td><span class="s-pill ${c.leaked ? 'amber' : laneTone(c.lane)} mono">${esc(c.final)}</span></td>
+            <td><div class="s-row-nowrap">${['direct','vpn','block'].map(l => `<button class="btn-subtle" style="padding:2px 7px;font-size:11.5px" data-act="override-host" data-host="${esc(m.host)}" data-to="${l}">${laneName(l)}</button>`).join('')}</div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>` : ''}
+    <div class="a-body">
+      <div class="ws-main">
+        ${vb.nav === 'routing' ? `<div class="ws-subbar">
+          <span class="ws-title">Routing</span>
+          <span class="ws-sub">Full-width editing · live trace strip stays active above</span>
+          <div class="seg s-spacer">
+            <button class="${vb.sub === 'lanes' ? 'is-active' : ''}" data-act="b-sub" data-sub="lanes">Lanes</button>
+            <button class="${vb.sub === 'pipeline' ? 'is-active' : ''}" data-act="b-sub" data-sub="pipeline">Ordered Rules (${model.rules.length})</button>
+          </div>
+        </div>` : ''}
+        <div class="ws-scroll">${mainBody}</div>
+      </div>
+      ${vb.yamlSplit ? `<div class="resizer-v" data-resize="insp-B" title="Drag to resize"></div>
+      <aside class="s-inspector" style="width:${vb.inspWidth}px">
+        <div class="insp-head">
+          <div class="seg">
+            <button class="${vb.yamlTab === 'yaml' ? 'is-active' : ''}" data-act="b-ytab" data-tab="yaml">YAML</button>
+            <button class="${vb.yamlTab === 'diff' ? 'is-active' : ''}" data-act="b-ytab" data-tab="diff">Diff</button>
+          </div>
+          <button class="btn-icon s-spacer" data-act="b-toggle-yaml">${IC.x}</button>
+        </div>
+        <div class="insp-body">${renderYamlPane(vb.yamlTab, 'B')}</div>
+      </aside>` : ''}
+    </div>
+    ${renderOverlays()}`;
+  }
+
+  /* ==================== VARIANT C: ESSENTIALS (CALM, TASK-ORIENTED) ==================== */
+  function renderC() {
+    const cfg = state.cfg, vc = state.c;
+    const findings = getFindings(cfg);
+    const model = buildYamlModel(cfg);
+    const tabs = [
+      ['routing', 'Services & Rules'],
+      ['protection', 'Protection & DNS'],
+      ['groups', 'Proxy Groups'],
+      ['profiles', 'Profiles'],
+      ['extensions', 'Extensions'],
+    ];
+    let mainBody = '';
+    if (vc.nav === 'routing') mainBody = vc.sub === 'list' ? renderEssentialsList() : renderOrderedRules('C');
+    else if (vc.nav === 'protection') mainBody = renderProtectionView('C');
+    else if (vc.nav === 'groups') mainBody = renderGroupsView('C');
+    else if (vc.nav === 'profiles') mainBody = renderProfilesView();
+    else mainBody = renderExtensionsView();
+
+    let dockBody = '';
+    if (vc.dockOpen) {
+      if (vc.dockTab === 'trace') dockBody = renderRouteLabView('C');
+      else if (vc.dockTab === 'yaml') {
+        dockBody = `<div class="s-row">
+          <div class="seg">
+            <button class="${vc.yamlSub === 'yaml' ? 'is-active' : ''}" data-act="c-ysub" data-tab="yaml">base.yml</button>
+            <button class="${vc.yamlSub === 'diff' ? 'is-active' : ''}" data-act="c-ysub" data-tab="diff">Diff</button>
+          </div>
+        </div><div style="flex:1;min-height:0;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;display:flex;flex-direction:column">${renderYamlPane(vc.yamlSub, 'C')}</div>`;
+      } else if (vc.dockTab === 'diagnostics') dockBody = renderDiagnosticsView('C');
+      else dockBody = renderGuidesView(vc.labIdx, vc.labBroken, 'C');
+    }
+
+    return `${renderSessionRibbon()}
+    <header class="s-topbar">
+      <div class="s-brand"><span class="s-brand-mark">${MARK_SVG}</span><span>TunHub Essentials</span></div>
+      <select aria-label="Region" style="height:28px;min-height:28px;padding:0 16px 0 8px" data-act="select-region">
+        ${Object.keys(REGIONS).map(id => `<option value="${id}" ${cfg.region===id?'selected':''}>${id.toUpperCase()}</option>`).join('')}
+      </select>
+      <span class="s-sep"></span>
+      <div class="s-row-nowrap" style="overflow-x:auto">
+        ${tabs.map(([id, lbl]) => `<button class="${vc.nav === id ? 'is-active' : ''}" data-act="c-goto" data-nav="${id}">${lbl}</button>`).join('')}
+      </div>
+      <div class="s-row-nowrap s-spacer">
+        <button class="btn-icon" title="Undo" ${!state.past.length ? 'disabled' : ''} data-act="undo">${IC.undo}</button>
+        <button class="btn-icon" title="Redo" ${!state.future.length ? 'disabled' : ''} data-act="redo">${IC.redo}</button>
+        <button class="btn-subtle ${vc.dockOpen ? 'is-active' : ''}" data-act="c-toggle-dock">${IC.panelB} Tools${findings.some(f => f.sev === 'warn') ? ' •' : ''}</button>
+        ${renderPrimaryCta()}
+        <button class="btn-icon ${state.settingsOpen ? 'is-active' : ''}" data-act="toggle-settings">${IC.gear}</button>
+      </div>
+    </header>
+    <div class="ws-main" style="${vc.dockOpen && vc.dockMax ? 'display:none' : ''}">
+      ${vc.nav === 'routing' ? `<div class="ws-subbar">
+        <span class="ws-title">Where should your apps &amp; sites go?</span>
+        <span class="ws-sub">Pick a destination per service — open Tools anytime for Route Lab or YAML</span>
+        <div class="seg s-spacer">
+          <button class="${vc.sub === 'list' ? 'is-active' : ''}" data-act="c-sub" data-sub="list">Service List</button>
+          <button class="${vc.sub === 'pipeline' ? 'is-active' : ''}" data-act="c-sub" data-sub="pipeline">Ordered Rules (${model.rules.length})</button>
+        </div>
+      </div>` : ''}
+      <div class="ws-scroll" style="max-width:980px;width:100%;margin:0 auto">${mainBody}</div>
+    </div>
+    ${vc.dockOpen ? `<section class="c-dock" style="${vc.dockMax ? 'flex:1;min-height:0' : ''}" aria-label="Advanced Tools Drawer">
+      ${!vc.dockMax ? `<div class="resizer-h" data-resize="dock-C" title="Drag to resize drawer"></div>` : ''}
+      <div class="c-dock-bar">
+        ${[['trace', IC.radar, 'Route Lab & Map'], ['yaml', IC.code, 'YAML & Diff'], ['diagnostics', IC.activity, findings.length ? `Diagnostics (${findings.length})` : 'Diagnostics'], ['guides', IC.play, 'Guides']].map(([id, ic, lbl]) =>
+          `<button class="${vc.dockTab === id ? 'is-active' : ''}" data-act="c-dock-tab" data-tab="${id}">${ic} ${lbl}</button>`
+        ).join('')}
+        <span class="s-spacer"></span>
+        <button class="btn-icon" title="${vc.dockMax ? 'Restore height' : 'Maximize tools'}" data-act="c-toggle-max">${IC.max}</button>
+        <button class="btn-icon" title="Close tools" data-act="c-toggle-dock">${IC.x}</button>
+      </div>
+      <div class="c-dock-body" style="${vc.dockMax ? 'flex:1;height:auto' : 'height:' + vc.dockHeight + 'px'}">${dockBody}</div>
+    </section>` : ''}
+    ${renderOverlays()}`;
+  }
+
+  /* Focus & scroll preserving render of active variant */
+  function renderActive() {
+    const v = activeVariant();
+    const mount = document.getElementById('mount-' + v);
+    if (!mount) return;
+    const focused = document.activeElement;
+    const focusRole = focused && mount.contains(focused) ? focused.dataset.role : null;
+    const selStart = focused && 'selectionStart' in focused ? focused.selectionStart : null;
+    const wsScroll = mount.querySelector('.ws-scroll')?.scrollTop || 0;
+    const yScroll = mount.querySelector('.yaml-code')?.scrollTop || 0;
+
+    mount.innerHTML = v === 'A' ? renderA() : v === 'B' ? renderB() : renderC();
+
+    const wsEl = mount.querySelector('.ws-scroll');
+    if (wsEl) wsEl.scrollTop = wsScroll;
+    const yEl = mount.querySelector('.yaml-code');
+    if (yEl) yEl.scrollTop = yScroll;
+    if (focusRole) {
+      const next = mount.querySelector(`[data-role="${focusRole}"]`);
+      if (next) {
+        next.focus({ preventScroll: true });
+        if (selStart !== null && 'setSelectionRange' in next) {
+          try { next.setSelectionRange(selStart, selStart); } catch {}
+        }
+      }
+    }
+  }
+
+  // Preview mode controls
+  const stageEl = document.getElementById('frame-stage');
+  function syncPreviewButtons() {
+    document.getElementById('pc-mode-standalone')?.setAttribute('aria-pressed', String(!state.connected));
+    document.getElementById('pc-mode-connected')?.setAttribute('aria-pressed', String(state.connected));
+    document.getElementById('pc-w-full')?.setAttribute('aria-pressed', String(!state.tiled960));
+    document.getElementById('pc-w-960')?.setAttribute('aria-pressed', String(state.tiled960));
+    stageEl?.classList.toggle('tiled-960', state.tiled960);
+  }
+  document.getElementById('pc-mode-standalone')?.addEventListener('click', () => { state.connected = false; syncPreviewButtons(); renderActive(); });
+  document.getElementById('pc-mode-connected')?.addEventListener('click', () => { state.connected = true; state.core = 'concord'; syncPreviewButtons(); renderActive(); });
+  document.getElementById('pc-w-full')?.addEventListener('click', () => { state.tiled960 = false; syncPreviewButtons(); renderActive(); });
+  document.getElementById('pc-w-960')?.addEventListener('click', () => {
+    state.tiled960 = true;
+    state.a.inspector = false;
+    state.b.yamlSplit = false;
+    syncPreviewButtons();
+    renderActive();
+  });
+
+  // Pointer drag resizing for Inspector (A/B) and Bottom Dock (C)
+  let dragMode = null, dragStart = 0, dragOrig = 0;
+  document.addEventListener('pointerdown', (e) => {
+    const r = e.target.closest('[data-resize]');
+    if (!r) return;
+    e.preventDefault();
+    dragMode = r.dataset.resize;
+    r.classList.add('dragging');
+    dragStart = dragMode === 'dock-C' ? e.clientY : e.clientX;
+    dragOrig = dragMode === 'insp-A' ? state.a.inspWidth : dragMode === 'insp-B' ? state.b.inspWidth : state.c.dockHeight;
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!dragMode) return;
+    if (dragMode === 'dock-C') {
+      state.c.dockHeight = Math.max(150, Math.min(520, dragOrig + (dragStart - e.clientY)));
+      const body = document.querySelector('#mount-C .c-dock-body');
+      if (body) body.style.height = state.c.dockHeight + 'px';
+    } else {
+      const w = Math.max(290, Math.min(540, dragOrig + (dragStart - e.clientX)));
+      if (dragMode === 'insp-A') state.a.inspWidth = w; else state.b.inspWidth = w;
+      const aside = document.querySelector(`#mount-${dragMode.slice(-1)} .s-inspector`);
+      if (aside) aside.style.width = w + 'px';
+    }
+  });
+  document.addEventListener('pointerup', () => {
+    if (!dragMode) return;
+    document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+    dragMode = null;
+  });
+
+  // Click delegation (no stopPropagation inside modals!)
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) {
+      if (state.settingsOpen && !e.target.closest('.s-popover')) { state.settingsOpen = false; renderActive(); }
+      return;
+    }
+    const act = el.dataset.act;
+    const v = el.dataset.v || activeVariant();
+
+    if (act === 'close-modal-backdrop') { if (e.target === el) { state.modal = null; renderActive(); } return; }
+    if (act === 'close-modal') { state.modal = null; renderActive(); return; }
+
+    if (act === 'a-goto') { state.a.nav = el.dataset.nav; state.a.omniOpen = false; renderActive(); }
+    else if (act === 'a-sub') { state.a.sub = el.dataset.sub; renderActive(); }
+    else if (act === 'a-toggle-insp') { state.a.inspector = !state.a.inspector; renderActive(); }
+    else if (act === 'a-insp') { state.a.inspTab = el.dataset.tab; renderActive(); }
+    else if (act === 'a-toggle-rail') { state.a.railCollapsed = !state.a.railCollapsed; renderActive(); }
+    else if (act === 'a-omni-trace') {
+      const inp = document.querySelector('[data-role="omni-A"]');
+      if (inp && inp.value.trim()) state.traceTarget = inp.value.trim();
+      state.activeLine = traceDomain(state.traceTarget, state.cfg, state.sim).line;
+      state.a.omniOpen = true;
+      renderActive();
+    }
+    else if (act === 'a-omni-close') { state.a.omniOpen = false; renderActive(); }
+    else if (act === 'b-goto') { state.b.nav = el.dataset.nav; renderActive(); }
+    else if (act === 'b-sub') { state.b.sub = el.dataset.sub; renderActive(); }
+    else if (act === 'b-toggle-sim') { state.b.simOpen = !state.b.simOpen; if (state.b.simOpen) state.b.batchOpen = false; renderActive(); }
+    else if (act === 'b-toggle-batch') { state.b.batchOpen = !state.b.batchOpen; if (state.b.batchOpen) state.b.simOpen = false; renderActive(); }
+    else if (act === 'b-toggle-tracepop') { state.b.tracePopOpen = !state.b.tracePopOpen; renderActive(); }
+    else if (act === 'b-toggle-yaml') { state.b.yamlSplit = !state.b.yamlSplit; renderActive(); }
+    else if (act === 'b-ytab') { state.b.yamlTab = el.dataset.tab; renderActive(); }
+    else if (act === 'c-goto') { state.c.nav = el.dataset.nav; renderActive(); }
+    else if (act === 'c-sub') { state.c.sub = el.dataset.sub; renderActive(); }
+    else if (act === 'c-toggle-dock') { state.c.dockOpen = !state.c.dockOpen; if (!state.c.dockOpen) state.c.dockMax = false; renderActive(); }
+    else if (act === 'c-toggle-max') { state.c.dockMax = !state.c.dockMax; renderActive(); }
+    else if (act === 'c-dock-tab') { state.c.dockOpen = true; state.c.dockTab = el.dataset.tab; renderActive(); }
+    else if (act === 'c-ysub') { state.c.yamlSub = el.dataset.tab; renderActive(); }
+
+    else if (act === 'set-card-lane-btn') {
+      e.stopPropagation();
+      const id = el.dataset.id, to = el.dataset.to;
+      commit(`Routed to ${laneName(to)}`, c => { const x = c.cards.find(k => k.id === id); if (x) x.lane = to; });
+    }
+    else if (act === 'reorder-card') {
+      e.stopPropagation();
+      const id = el.dataset.id, dir = +el.dataset.dir;
+      commit('Reordered rule priority', c => {
+        const idx = c.cards.findIndex(k => k.id === id);
+        const nxt = idx + dir;
+        if (idx >= 0 && nxt >= 0 && nxt < c.cards.length) {
+          [c.cards[idx], c.cards[nxt]] = [c.cards[nxt], c.cards[idx]];
+        }
+      });
+    }
+    else if (act === 'enable-ads') {
+      commit('Enabled Ads & Trackers blocking', c => {
+        const ads = c.cards.find(x => x.id === 'ads');
+        if (ads) { ads.active = true; ads.lane = 'block'; }
+      });
+    }
+    else if (act === 'remove-card') {
+      e.stopPropagation();
+      const id = el.dataset.id;
+      commit('Removed custom rule', c => { c.cards = c.cards.filter(x => x.id !== id); });
+    }
+    else if (act === 'add-rule' || act === 'quick-add') {
+      const host = act === 'quick-add' ? el.dataset.host : (
+        v === 'C' ? document.querySelector('[data-role="ess-search"]')?.value.trim() : document.querySelector(`[data-role="add-input-${v}"]`)?.value.trim()
+      );
+      const lane = act === 'quick-add' ? 'vpn' : (document.querySelector(`[data-role="add-lane-${v}"]`)?.value || 'vpn');
+      if (!host) return showToast('Enter a domain, IP or port first');
+      state.serviceSearch = '';
+      commit(`Added ${host} → ${laneName(lane)}`, c => {
+        c.cards.unshift({ id: 'custom-' + Date.now(), title: host, desc: 'Custom domain rule', lane, custom: true, ruleCount: 1, ruleType: 'DOMAIN-SUFFIX', ruleVal: host });
+      });
+    }
+    else if (act === 'override-host') {
+      const host = el.dataset.host, to = el.dataset.to;
+      commit(`Overrode ${host} → ${laneName(to)}`, c => {
+        const ex = c.cards.find(x => x.custom && x.ruleVal.toLowerCase() === host.toLowerCase());
+        if (ex) ex.lane = to;
+        else c.cards.unshift({ id: 'custom-' + Date.now(), title: host, desc: 'Override from Route Tracer', lane: to, custom: true, ruleCount: 1, ruleType: 'DOMAIN-SUFFIX', ruleVal: host });
+      });
+      state.activeLine = traceDomain(state.traceTarget, state.cfg, state.sim).line;
+      renderActive();
+    }
+    else if (act === 'toggle-prot') {
+      e.stopPropagation();
+      const k = el.dataset.key;
+      commit(`Updated ${k}`, c => { c.protection[k] = !c.protection[k]; });
+    }
+    else if (act === 'set-dns-mode') {
+      const wantDot = el.dataset.dot === 'true';
+      commit(`DNS transport: ${wantDot ? 'DoT' : 'DoH'}`, c => { c.protection.dotDns = wantDot; });
+    }
+    else if (act === 'toggle-pack') {
+      const id = el.dataset.id;
+      commit('Updated extension pack', c => { const pk = c.packs.find(x => x.id === id); if (pk) pk.active = !pk.active; });
+    }
+    // Simulation actions — explicitly separate from config undo history!
+    else if (act === 'toggle-srv') {
+      const idx = +el.dataset.idx;
+      state.sim.servers[idx].online = !state.sim.servers[idx].online;
+      showToast(`Simulation: ${state.sim.servers[idx].name} ${state.sim.servers[idx].online ? 'online' : 'offline'}`);
+      renderActive();
+    }
+    else if (act === 'toggle-empty-fast') {
+      state.sim.emptyFastPool = !state.sim.emptyFastPool;
+      showToast(state.sim.emptyFastPool ? 'Simulation: Fast_Nodes pool empty' : 'Simulation: Fast_Nodes restored');
+      renderActive();
+    }
+    else if (act === 'toggle-empty-awg') {
+      state.sim.emptyAwgPool = !state.sim.emptyAwgPool;
+      showToast(state.sim.emptyAwgPool ? 'Simulation: AmneziaWG reserve empty' : 'Simulation: Reserve restored');
+      renderActive();
+    }
+    else if (act === 'reset-sim') {
+      state.sim = INITIAL_SIM();
+      showToast('Simulation sandbox reset');
+      renderActive();
+    }
+    else if (act === 'run-trace') {
+      const inp = document.querySelector(`[data-role="trace-input-${v}"]`);
+      if (inp && inp.value.trim()) state.traceTarget = inp.value.trim();
+      state.activeLine = traceDomain(state.traceTarget, state.cfg, state.sim).line;
+      if (v === 'B') state.b.tracePopOpen = true;
+      renderActive();
+    }
+    else if (act === 'trace-sample') {
+      state.traceTarget = el.dataset.host;
+      state.activeLine = traceDomain(state.traceTarget, state.cfg, state.sim).line;
+      renderActive();
+    }
+    else if (act === 'run-batch') {
+      state.batchTargets = BATCH_SCENARIOS[el.dataset.name] || state.batchTargets;
+      renderActive();
+    }
+    else if (act === 'select-line') {
+      if (e.target.closest('select,button,input')) return;
+      state.activeLine = +el.dataset.line;
+      renderActive();
+    }
+    else if (act === 'inspect-line') {
+      e.stopPropagation();
+      state.activeLine = +el.dataset.line;
+      if (v === 'A') { state.a.inspector = true; state.a.inspTab = 'yaml'; state.a.omniOpen = false; }
+      if (v === 'B') { state.b.yamlSplit = true; state.b.yamlTab = 'yaml'; state.b.tracePopOpen = false; }
+      if (v === 'C') { state.c.dockOpen = true; state.c.dockTab = 'yaml'; state.c.yamlSub = 'yaml'; }
+      renderActive();
+    }
+    else if (act === 'toggle-yaml-edit') {
+      state.yamlEditing = !state.yamlEditing;
+      if (state.yamlEditing && !state.yamlDraft) state.yamlDraft = buildYamlModel(state.cfg).lines.join('\n');
+      renderActive();
+    }
+    else if (act === 'revert-yaml-draft') {
+      state.yamlDraftError = '';
+      state.yamlDraft = buildYamlModel(state.cfg).lines.join('\n');
+      showToast('Reverted YAML draft to last valid config');
+      renderActive();
+    }
+    else if (act === 'set-region') {
+      commit(`Region set to ${el.dataset.region.toUpperCase()}`, c => { c.region = el.dataset.region; });
+      state.traceTarget = REGIONS[state.cfg.region].probes[0];
+      renderActive();
+    }
+    else if (act === 'apply-preset') {
+      const name = el.dataset.preset;
+      commit(`Applied ${name}`, c => {
+        c.preset = name;
+        if (name === 'Ghost Mode') { c.cards.find(x => x.id === 'banks').lane = 'vpn'; c.cards.find(x => x.id === 'ads').active = true; }
+        else if (name === 'Gamer Zero-Lag') { c.protection.blockQuic = false; c.groups[1].type = 'url-test'; }
+        else if (name === 'Battery Saver') { c.protection.dotDns = true; }
+        else { c.cards.find(x => x.id === 'banks').lane = 'direct'; c.protection.blockQuic = true; c.protection.noLeak = true; }
+      });
+    }
+    else if (act === 'save-snap') {
+      const inp = el.parentElement.querySelector('[data-role="snap-name"]');
+      const name = inp?.value.trim();
+      if (!name) return showToast('Enter a snapshot name');
+      commit(`Saved snapshot: ${name}`, c => { c.snapshots.unshift({ name, ts: 'Just now' }); });
+    }
+    else if (act === 'set-core') { state.core = el.dataset.core; renderActive(); }
+    else if (act === 'cycle-core') {
+      const order = ['both', 'mihomo', 'concord'];
+      state.core = order[(order.indexOf(state.core) + 1) % 3];
+      showToast('Target core: ' + state.core);
+      renderActive();
+    }
+    else if (act === 'run-thv1') {
+      state.thv1Status = 'passed';
+      showToast('Native THV1 check passed (Concord)');
+      renderActive();
+    }
+    else if (act === 'apply-tunhub') {
+      showToast('Applied base.yml to TunHub (Concord) — ready to close');
+    }
+    else if (act === 'fix-finding') {
+      const f = getFindings(state.cfg)[+el.dataset.idx];
+      if (f && f.fix) f.fix();
+    }
+    else if (act === 'set-lab') { state[v.toLowerCase()].labIdx = +el.dataset.idx; state[v.toLowerCase()].labBroken = false; renderActive(); }
+    else if (act === 'toggle-lab-broken') { state[v.toLowerCase()].labBroken = !state[v.toLowerCase()].labBroken; renderActive(); }
+    else if (act === 'open-lab') { e.stopPropagation(); state.modal = 'lab'; state.modalLabIdx = +el.dataset.lab; renderActive(); }
+    else if (act === 'open-export') { state.modal = 'export'; state.settingsOpen = false; renderActive(); }
+    else if (act === 'open-shortcuts') { state.modal = 'shortcuts'; state.settingsOpen = false; renderActive(); }
+    else if (act === 'toggle-settings') { state.settingsOpen = !state.settingsOpen; renderActive(); }
+    else if (act === 'toggle-explain') { state.explainLang = state.explainLang === 'en' ? 'ru' : 'en'; showToast(`Explain language: ${state.explainLang.toUpperCase()}`); renderActive(); }
+    else if (act === 'toggle-theme') { document.querySelector('#ui-bar [data-light]')?.click(); state.settingsOpen = false; renderActive(); }
+    else if (act === 'undo') undo();
+    else if (act === 'redo') redo();
+    else if (act === 'toast-msg') showToast(el.dataset.msg);
+  });
+
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.dataset.act === 'select-region') {
+      commit(`Region set to ${el.value.toUpperCase()}`, c => { c.region = el.value; });
+      state.traceTarget = REGIONS[state.cfg.region].probes[0];
+      renderActive();
+    } else if (el.dataset.act === 'card-lane') {
+      const id = el.dataset.id, to = el.value;
+      commit(`Moved rule to ${laneName(to)}`, c => { const x = c.cards.find(k => k.id === id); if (x) x.lane = to; });
+    } else if (el.dataset.act === 'set-catchall') {
+      commit(`Unmatched traffic → ${laneName(el.value)}`, c => { c.catchAllLane = el.value; });
+    } else if (el.dataset.act === 'set-prot') {
+      const k = el.dataset.key;
+      commit(`Updated ${k}`, c => { c.protection[k] = el.type === 'number' ? +el.value : el.value; });
+    } else if (el.dataset.act === 'set-group-type') {
+      const i = +el.dataset.idx;
+      commit(`Updated ${state.cfg.groups[i].name} strategy`, c => { c.groups[i].type = el.value; });
+    } else if (el.dataset.act === 'set-diff-baseline') {
+      state.diffBaseline = el.value;
+      renderActive();
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    const role = e.target.dataset?.role || '';
+    if (role.startsWith('rule-filter-')) { state.ruleFilter = e.target.value; renderActive(); }
+    else if (role === 'ess-search') { state.serviceSearch = e.target.value; renderActive(); }
+    else if (role.startsWith('yaml-editor-')) {
+      const val = e.target.value;
+      state.yamlDraft = val;
+      if (val.includes('[') && !val.includes(']') || !val.includes('rules:')) {
+        state.yamlDraftError = 'invalid_yaml (unclosed bracket or missing rules:)';
+        renderActive();
+      } else if (state.yamlDraftError) {
+        state.yamlDraftError = '';
+        renderActive();
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset?.role) {
+      const r = e.target.dataset.role;
+      if (r === 'omni-A') { document.querySelector('[data-act="a-omni-trace"]')?.click(); return; }
+      if (r.startsWith('trace-input-')) { document.querySelector(`[data-act="run-trace"][data-v="${r.slice(-1)}"]`)?.click(); return; }
+      if (r.startsWith('add-input-')) { document.querySelector(`[data-act="add-rule"][data-v="${r.slice(-1)}"]`)?.click(); return; }
+      if (r === 'ess-search') { document.querySelector('[data-act="add-rule"][data-v="C"]')?.click(); return; }
+    }
+    if (e.key === 'Escape') {
+      if (state.modal || state.settingsOpen || state.a.omniOpen || state.b.tracePopOpen) {
+        state.modal = null; state.settingsOpen = false; state.a.omniOpen = false; state.b.tracePopOpen = false; renderActive();
+      }
+      return;
+    }
+    if (e.target.closest('input,textarea,select')) return;
+    const v = activeVariant();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (e.key === '?') { e.preventDefault(); state.modal = state.modal === 'shortcuts' ? null : 'shortcuts'; renderActive(); }
+    else if (e.key === '/') {
+      e.preventDefault();
+      if (v === 'C' && (!state.c.dockOpen || state.c.dockTab !== 'trace')) { state.c.dockOpen = true; state.c.dockTab = 'trace'; renderActive(); }
+      const sel = v === 'A' ? '[data-role="omni-A"]' : v === 'B' ? '[data-role="trace-input-B"]' : '[data-role="trace-input-C"]';
+      document.querySelector(sel)?.focus();
+    } else if (e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      if (v === 'A') { state.a.inspector = !state.a.inspector; state.a.inspTab = 'yaml'; }
+      else if (v === 'B') { state.b.yamlSplit = !state.b.yamlSplit; }
+      else { state.c.dockOpen = !(state.c.dockOpen && state.c.dockTab === 'yaml'); state.c.dockTab = 'yaml'; }
+      renderActive();
+    }
+  });
+
+  window.addEventListener('ui-variant', () => renderActive());
+  syncPreviewButtons();
+  renderActive();
+})();
+</script>
+</main>
+<!-- ui-review · shared styles and behavior -->
+<style>
+@layer ui-review {
+  :root {
+    color-scheme: dark;
+    --bg: light-dark(#f5f6f7,#121416);
+    --panel: light-dark(#fff,#1d2024);
+    --text: light-dark(#1d2024,#edf0f3);
+    --accent: light-dark(#006857,#82dfc4);
+    --radius: 18px;
+    --muted: color-mix(in srgb,var(--text) 72%,var(--panel));
+    --line: color-mix(in srgb,var(--text) 24%,var(--panel));
+    --raised: color-mix(in srgb,var(--text) 8%,var(--panel));
+    --selected: color-mix(in srgb,var(--accent) 18%,var(--panel));
+    --ok: light-dark(#27643f,#89d4a0);
+    --error: light-dark(#ba1a1a,#ffb4ab);
+    font: 14px/1.5 system-ui,sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    accent-color: var(--accent);
+  }
+  :root[data-theme=light] {color-scheme:light}
+  :root[data-palette=finepost] {
+    --bg:light-dark(#fffbff,#141316); --panel:light-dark(#f5f2f6,#201f22);
+    --text:light-dark(#201c24,#eeeaf0); --accent:light-dark(#67438e,#d9bbff);
+    --selected:light-dark(#eadbff,#50386e); --radius:22px;
+    font-family:Roboto,Inter,system-ui,sans-serif;
+  }
+  :root[data-palette=tunhub] {
+    --bg:light-dark(#fff8f7,#130e0e); --panel:light-dark(#f6eceb,#251b1c);
+    --text:light-dark(#271819,#f5eded); --accent:light-dark(#874c53,#f7b7ba);
+    --selected:light-dark(#ffdadc,#6b353c);
+  }
+  :root[data-palette=shell] {
+    --bg:light-dark(#eff1f6,#101215); --panel:light-dark(#fff,#1d2025);
+    --text:light-dark(#272a35,#d2d7e1); --accent:light-dark(#5345a9,#b3b0fc);
+    --selected:light-dark(#e2dffe,#45475e); --radius:16px;
+  }
+  :root[data-palette=shell] main {font:13px/1.5 "JetBrains Mono",monospace}
+  *,*::before,*::after {box-sizing:border-box}
+  [hidden] {display:none!important}
+  body {margin:auto; max-width:1220px; padding:clamp(14px,3vw,40px)}
+  h1,h2,h3,p {margin:0}
+  h1 {font-size:1.55rem;letter-spacing:-.02em}
+  h2 {font-size:1.2rem}
+  small,.muted,#ui-note,.ui-caption p {font-size:.93rem;color:var(--muted)}
+  .row,#ui-bar,#ui-bar [role=group] {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .end {margin-inline-start:auto}
+  .stack,.grid,[data-variant=all] main {display:grid;gap:16px}
+  .grid,[data-variant=all] main {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:start}
+  [data-variant=all] main > :not([data-v]) {grid-column:1/-1}
+  [data-variant]:not([data-variant=all]) .ui-caption {display:none}
+  .card,dialog {background:var(--panel);color:inherit;min-width:0;border-radius:var(--radius);padding:clamp(16px,2vw,24px)}
+  dialog {border:1px solid var(--line);width:min(480px,95%)}
+  dialog::backdrop {background:#08060980}
+  :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+  button,input,select,textarea {font:inherit;color:inherit;max-width:100%}
+  input:not([type=checkbox],[type=radio],[type=range]),select,textarea {
+    background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 12px;min-width:0
+  }
+  textarea {display:block;width:100%;resize:vertical}
+  button,.chip {background:var(--raised);border:0;border-radius:40px;padding:9px 16px;font-weight:550}
+  .chip {font-size:.86rem;padding:5px 10px}
+  button {cursor:pointer;transition:background .16s}
+  button:hover:not(:disabled) {background:var(--line)}
+  button:disabled {opacity:.55;cursor:default}
+  button[aria-pressed=true],#ui-bar [aria-pressed=true] {background:var(--selected)}
+  button.primary {background:var(--accent);color:var(--bg)}
+  button.primary:hover:not(:disabled) {background:color-mix(in srgb,var(--accent) 86%,var(--text))}
+  #ui-bar {margin-bottom:20px}
+  #ui-bar strong {font-size:1.2rem;margin-inline-end:auto}
+  #ui-bar [role=group] {gap:4px;padding:4px;background:var(--panel);border-radius:22px}
+  #ui-bar button {font-size:.93rem;padding:8px 13px}
+  #ui-bar [role=group] button:not(:hover,[aria-pressed=true]) {background:transparent}
+  #ui-bar span,.ui-caption span {font:600 .78rem system-ui;color:var(--accent);margin-inline-start:5px}
+  #ui-note,.ui-caption {margin-bottom:20px;max-width:84ch;overflow-wrap:anywhere}
+  .ui-caption p {margin-top:5px}
+  @media(max-width:720px) {#ui-bar [role=group] {order:3;flex-basis:100%}}
+  @keyframes ui-enter {from{opacity:0;transform:translateY(5px)}}
+  .ui-interactive [data-v],dialog[open] {animation:ui-enter .18s ease-out}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  const bar = document.getElementById('ui-bar');
+  const note = document.getElementById('ui-note');
+  const theme = bar.querySelector('[data-light]');
+  const choices = [...bar.querySelectorAll('[data-key]')];
+
+  function updateTheme() {
+    theme.textContent = root.dataset.theme === 'dark' ? theme.dataset.light : theme.dataset.dark;
+  }
+  theme.onclick = () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    updateTheme();
+  };
+  updateTheme();
+
+  // In grid mode each direct variant gets its own title and note.
+  const grid = choices[0].dataset.key === 'all';
+  if (grid) {
+    for (const panel of document.querySelectorAll('main > [data-v]')) {
+      const item = choices.find(b => b.dataset.key === panel.dataset.v);
+      if (!item) continue;
+      const heading = document.createElement('div');
+      heading.className = 'ui-caption';
+      const title = document.createElement('strong');
+      title.append(...item.cloneNode(true).childNodes);
+      const text = document.createElement('p');
+      text.lang = 'ru';
+      text.textContent = item.dataset.note;
+      heading.append(title, text);
+      panel.prepend(heading);
+    }
+  }
+
+  function select(button) {
+    const key = button.dataset.key;
+    root.dataset.variant = key;
+    for (const item of choices) item.setAttribute('aria-pressed', String(item === button));
+    note.textContent = button.dataset.note || '';
+    note.hidden = !note.textContent;
+    for (const el of document.querySelectorAll('main [data-v]')) {
+      el.hidden = key !== 'all' && !el.dataset.v.split(/\s+/).includes(key);
+    }
+    window.dispatchEvent(new CustomEvent('ui-variant', {detail: key}));
+  }
+
+  function fromHash() {
+    const key = location.hash.slice(1);
+    select(choices.find(b => b.dataset.key === key) ||
+           (grid ? choices[0] : choices.find(b => b.querySelector('span')) || choices[0]));
+  }
+
+  for (const [index, button] of choices.entries()) {
+    button.onclick = () => {
+      root.classList.add('ui-interactive');
+      history.replaceState(null, '', '#' + button.dataset.key);
+      select(button);
+    };
+    button.onkeydown = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const next = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: choices.length - 1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = choices[(next + choices.length) % choices.length];
+      target.focus();
+      target.click();
+    };
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</html>

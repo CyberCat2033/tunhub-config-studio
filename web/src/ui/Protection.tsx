@@ -1,37 +1,47 @@
-import type { ReactNode } from 'react'
 import { catalog } from '@/core/catalog'
 import { isGeoIp, quicReject } from '@/core/rules'
 import { mtprotoNetworks } from '@/core/services'
 import { deleteRule, findKeyLine, findRuleLine, insertRule, mapping, removeYamlKey, setYamlValue, strings } from '@/core/yamlEngine'
-import { Switch } from './controls'
+import { Select, Switch } from './controls'
 import { useStudio } from './studio'
 
 export const strategies = ['fallback', 'url-test', 'load-balance', 'select']
+
 const filters = {
   'Hotel Wi-Fi': ['+.msftconnecttest.com', '+.msftncsi.com', 'connectivitycheck.gstatic.com', 'captive.apple.com'],
   'Time & STUN': ['time.*.com', 'time.*.gov', 'time.*.apple.com', 'stun.*.*', 'stun.*.*.*'],
   'Game consoles': ['+.srv.nintendo.net', '+.stun.playstation.net', 'xbox.*.microsoft.com', '+.xboxlive.com'],
 }
+
 const split = (value: string) => value.split(/[\s,]+/).filter(Boolean)
 function toggleSet(values: string[], group: string[]) {
   return group.every(v => values.includes(v)) ? values.filter(v => !group.includes(v)) : [...new Set([...values, ...group])]
 }
 
-function Setting({ title, lab, line, text, checked, toggle, children }: {
-  title: string; lab: number; line?: number; text: string; checked?: boolean; toggle?: () => void; children?: ReactNode
+function ToggleRow({ title, desc, checked, onChange, lab, line, warn, badge }: {
+  title: string; desc: string; checked: boolean; onChange: () => void
+  lab: number; line?: number; warn?: boolean; badge?: string
 }) {
   const s = useStudio()
-  return <section className={'shield ' + (checked ? 'on' : '') + (line === s.line ? ' selected' : '')}
-    onFocus={() => s.setLine(line ?? 1)}>
-    {toggle ? <Switch label={title} checked={!!checked} onChange={toggle} /> : <h3>{title}</h3>}
-    <p>{text}</p>{children}
-    <div className="row foot"><button className="tonal" onClick={() => s.watch(lab)}>Watch animation ▶</button>
-      <button onClick={() => s.xray(line)}>X-Ray YAML</button></div>
-  </section>
+  return <div className={'setting-row' + (warn ? ' warn-row' : '') + (line && line === s.line ? ' is-sel' : '')}
+    onClick={e => { if (!(e.target instanceof Element && e.target.closest('button,input,select'))) s.selectLine(line) }}>
+    <div className="setting-info">
+      <div className="setting-name">
+        <span>{title}</span>
+        {badge && <span className="pill amber">{badge}</span>}
+      </div>
+      <div className="setting-desc">{desc}</div>
+    </div>
+    <div className="setting-ctrl">
+      <button type="button" className="btn-subtle tiny-btn" onClick={() => s.setModal({ lab })}>Why?</button>
+      {line && <button type="button" className="line-btn" onClick={() => s.inspectLine(line, 'yaml')}>L{line}</button>}
+      <Switch label={title} checked={checked} onChange={onChange} hideLabel />
+    </div>
+  </div>
 }
 
 export function Protection() {
-  const { yaml, rules, lang, shield, dot, quic, edit, region, t } = useStudio()
+  const { yaml, rules, lang, shield, dot, quic, edit, region, t, setModal, inspectLine, setSection } = useStudio()
   const dns = mapping(yaml.data.dns)
   const skip = strings(mapping(yaml.data.sniffer)['skip-dst-address'])
   const tun = mapping(yaml.data.tun)
@@ -40,61 +50,159 @@ export function Protection() {
   const policyKey = 'rule-set:geosite-' + region.id
   const policy = mapping(dns['nameserver-policy'])
   const firstIp = rules.findIndex(r => isGeoIp(r) || r.type === 'MATCH')
-  return <div className="shields">
-    <Setting title="No-Leak Shield" text={catalog.protection.noLeak[lang]} lab={3} checked={shield}
-      line={findKeyLine(yaml, ['proxy-groups', primary, 'empty-fallback'])} toggle={() => edit('No-Leak Shield updated', source =>
-        yaml.groups.reduce((next, group, i) => {
-          if (strings(group.proxies).length && !group['include-all-proxies'] && !group['include-all'] &&
-            !group['include-all-providers'] && !group.use) return next
-          return setYamlValue(next, ['proxy-groups', i, 'empty-fallback'], shield ? 'COMPATIBLE' : 'REJECT')
-        }, source))} />
-    <Setting title="Block Foreign QUIC" lab={2} checked={quic >= 0} text={catalog.protection.blockQuic[lang]}
-      line={quic >= 0 ? findRuleLine(yaml, quic) : findKeyLine(yaml, 'rules')}
-      toggle={() => edit('QUIC policy updated', s => quic >= 0 ? deleteRule(s, quic) :
-        insertRule(s, firstIp < 0 ? rules.length : firstIp, quicReject))} />
-    <Setting title="Battery-Friendly DoT DNS" lab={1} checked={dot} text={catalog.protection.dotDns[lang]}
-      line={findKeyLine(yaml, 'dns.nameserver')} toggle={() => edit('DNS transport updated', s =>
-        setYamlValue(s, ['dns', 'nameserver'], dot ? ['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query'] :
-          ['tls://dns.google','tls://cloudflare-dns.com']))} />
-    <Setting title="Protect Telegram MTProto" lab={4} checked={mtprotoNetworks.every(n => skip.includes(n))}
-      text={catalog.protection.mtproto[lang]} line={findKeyLine(yaml, 'sniffer.skip-dst-address')}
-      toggle={() => edit('Telegram exclusions updated', s => setYamlValue(s, ['sniffer','skip-dst-address'], toggleSet(skip, mtprotoNetworks)))} />
-    <Setting title="TUN Stack & MTU" lab={0} text={catalog.tun.mtu[lang]} line={findKeyLine(yaml, 'tun.stack')}>
-      <label>Stack<select value={String(tun.stack)} onChange={e => edit('TUN stack updated', s => setYamlValue(s, ['tun','stack'], e.target.value))}>
-        {['mixed','system','gvisor'].map(v => <option key={v}>{v}</option>)}</select></label>
-      <label>MTU<input key={String(tun.mtu)} type="number" min={576} max={65535} defaultValue={String(tun.mtu ?? '')}
-        onBlur={e => { if (e.target.value && e.target.validity.valid) edit('MTU updated', s => setYamlValue(s, ['tun','mtu'], +e.target.value)) }} /></label>
-    </Setting>
-    <Setting title="Primary Group Strategy" lab={3} text={catalog['proxy-groups'].type[lang]} line={findKeyLine(yaml, ['proxy-groups',primary,'type'])}>
-      <select aria-label="Primary Group Strategy" value={String(yaml.groups[primary]?.type)} disabled={!yaml.groups.length}
-        onChange={e => edit('Group strategy updated', s => setYamlValue(s, ['proxy-groups',primary,'type'], e.target.value))}>
-        {strategies.map(v => <option key={v}>{v}</option>)}</select>
-    </Setting>
-    <Setting title="Fake-IP Filter" lab={0} text={catalog.dns['fake-ip-filter'][lang]} line={findKeyLine(yaml, 'dns.fake-ip-filter')}>
-      {Object.entries(filters).map(([name, group]) => <Switch key={name} label={name} checked={group.every(v => filter.includes(v))}
-        onChange={() => edit('Fake-IP filter updated', s => setYamlValue(s, ['dns','fake-ip-filter'], toggleSet(filter, group)))} />)}
-    </Setting>
-    <Setting title="Split-DNS & Bootstrap" lab={5} text={t('Separate resolvers with spaces. Check diagnostics after changing bootstrap addresses.',
-      'Разделяйте серверы пробелами. После изменения начальных адресов проверьте диагностику.')} line={findKeyLine(yaml,'dns.nameserver-policy')}>
-      <form className="stack" key={JSON.stringify([policy, dns['default-nameserver']])} onSubmit={e => {
-        e.preventDefault()
-        const data = new FormData(e.currentTarget)
-        const servers = split(String(data.get('local') ?? ''))
-        edit('DNS settings updated', s => {
-          let next = setYamlValue(s, ['dns','default-nameserver'], split(String(data.get('bootstrap'))))
-          if (region.id !== 'global') {
-            for (const key of [policyKey, region.id === 'ru' ? '+.ru,+.su,+.xn--p1ai' : '+.' + region.id]) {
-              const path = ['dns','nameserver-policy',key]
-              next = servers.length ? setYamlValue(next, path, servers) : removeYamlKey(next, path)
-            }
-          }
-          return next
-        })
-      }}>
-        {region.id !== 'global' && <label>Local DNS<input name="local" defaultValue={strings(policy[policyKey]).join(' ')} /></label>}
-        <label>Bootstrap<input required name="bootstrap" defaultValue={strings(dns['default-nameserver']).join(' ')} /></label>
-        <button>Update DNS</button>
-      </form>
-    </Setting>
+
+  const noLeakLine = findKeyLine(yaml, ['proxy-groups', primary, 'empty-fallback'])
+  const quicLine = quic >= 0 ? findRuleLine(yaml, quic) : findKeyLine(yaml, 'rules')
+  const dnsLine = findKeyLine(yaml, 'dns.nameserver')
+  const mtprotoLine = findKeyLine(yaml, 'sniffer.skip-dst-address')
+  const tunLine = findKeyLine(yaml, 'tun.stack')
+  const fakeIpLine = findKeyLine(yaml, 'dns.fake-ip-filter')
+  const policyLine = findKeyLine(yaml, 'dns.nameserver-policy')
+
+  function setDnsTransport(wantDot: boolean) {
+    if (wantDot === dot) return
+    edit('DNS transport updated', s => setYamlValue(s, ['dns', 'nameserver'],
+      wantDot ? ['tls://dns.google', 'tls://cloudflare-dns.com'] : ['https://dns.google/dns-query', 'https://cloudflare-dns.com/dns-query']))
+  }
+
+  return <div className="stack">
+    <section className="settings-group" aria-label="Protection policy">
+      <div className="settings-group-head">
+        <span>Protection</span>
+        <span className="muted">Leak prevention &amp; protocol guards</span>
+      </div>
+      <ToggleRow
+        title="Block traffic when proxy pools are empty"
+        desc={catalog.protection.noLeak[lang]}
+        checked={shield}
+        warn={!shield}
+        badge={!shield ? 'Leak Risk' : undefined}
+        lab={3}
+        line={noLeakLine}
+        onChange={() => edit('Empty-pool leak policy updated', source =>
+          yaml.groups.reduce((next, group, i) => {
+            if (strings(group.proxies).length && !group['include-all-proxies'] && !group['include-all'] &&
+              !group['include-all-providers'] && !group.use) return next
+            return setYamlValue(next, ['proxy-groups', i, 'empty-fallback'], shield ? 'COMPATIBLE' : 'REJECT')
+          }, source))}
+      />
+      <ToggleRow
+        title="Block UDP/443 (QUIC)"
+        desc={catalog.protection.blockQuic[lang]}
+        checked={quic >= 0}
+        lab={2}
+        line={quicLine}
+        onChange={() => edit('UDP/443 (QUIC) policy updated', s => quic >= 0 ? deleteRule(s, quic) :
+          insertRule(s, firstIp < 0 ? rules.length : firstIp, quicReject))}
+      />
+      <ToggleRow
+        title="Exclude Telegram from TLS sniffing"
+        desc={catalog.protection.mtproto[lang]}
+        checked={mtprotoNetworks.every(n => skip.includes(n))}
+        lab={4}
+        line={mtprotoLine}
+        onChange={() => edit('Telegram sniffer exclusions updated', s =>
+          setYamlValue(s, ['sniffer', 'skip-dst-address'], toggleSet(skip, mtprotoNetworks)))}
+      />
+    </section>
+
+    <div className="two-col">
+      <section className="settings-group" aria-label="DNS configuration">
+        <div className="settings-group-head">
+          <span>DNS</span>
+          {dnsLine && <button type="button" className="line-btn" onClick={() => inspectLine(dnsLine, 'yaml')}>L{dnsLine}</button>}
+        </div>
+        <div className="setting-row">
+          <div className="setting-info">
+            <div className="setting-name">DNS transport</div>
+            <div className="setting-desc">{catalog.protection.dotDns[lang]}</div>
+          </div>
+          <div className="setting-ctrl">
+            <button type="button" className="btn-subtle tiny-btn" onClick={() => setModal({ lab: 1 })}>Why?</button>
+            <div className="seg" role="group" aria-label="DNS transport">
+              <button type="button" className={dot ? 'is-active' : ''} aria-pressed={dot} onClick={() => setDnsTransport(true)}>DoT</button>
+              <button type="button" className={!dot ? 'is-active' : ''} aria-pressed={!dot} onClick={() => setDnsTransport(false)}>DoH</button>
+            </div>
+          </div>
+        </div>
+        <div className="card-inner">
+          <div className="row">
+            <strong>Split-DNS &amp; Bootstrap</strong>
+            <button type="button" className="btn-subtle tiny-btn end" onClick={() => setModal({ lab: 5 })}>Why?</button>
+            {policyLine && <button type="button" className="line-btn" onClick={() => inspectLine(policyLine, 'yaml')}>L{policyLine}</button>}
+          </div>
+          <p className="muted">{t(
+            'Separate resolvers with spaces. Check Diagnostics after changing bootstrap addresses.',
+            'Разделяйте серверы пробелами. После изменения начальных адресов проверьте диагностику.',
+          )}</p>
+          <form className="stack-sm" key={JSON.stringify([policy, dns['default-nameserver']])} onSubmit={e => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            const servers = split(String(data.get('local') ?? ''))
+            edit('DNS settings updated', s => {
+              let next = setYamlValue(s, ['dns', 'default-nameserver'], split(String(data.get('bootstrap'))))
+              if (region.id !== 'global') {
+                for (const key of [policyKey, region.id === 'ru' ? '+.ru,+.su,+.xn--p1ai' : '+.' + region.id]) {
+                  const path = ['dns', 'nameserver-policy', key]
+                  next = servers.length ? setYamlValue(next, path, servers) : removeYamlKey(next, path)
+                }
+              }
+              return next
+            })
+          }}>
+            {region.id !== 'global' && <label className="field">Local DNS ({region.id.toUpperCase()})
+              <input name="local" defaultValue={strings(policy[policyKey]).join(' ')} /></label>}
+            <label className="field">Bootstrap DNS
+              <input required name="bootstrap" defaultValue={strings(dns['default-nameserver']).join(' ')} /></label>
+            <div className="row"><button type="submit" className="btn-tonal">Update DNS</button></div>
+          </form>
+        </div>
+      </section>
+
+      <div className="stack">
+        <section className="card-clean" aria-label="TUN and Network">
+          <div className="row">
+            <strong>TUN &amp; Network</strong>
+            {tunLine && <button type="button" className="line-btn end" onClick={() => inspectLine(tunLine, 'yaml')}>L{tunLine}</button>}
+          </div>
+          <p className="muted">{catalog.tun.mtu[lang]}</p>
+          <div className="field-grid">
+            <div className="field">
+              <span>TUN Stack</span>
+              <Select aria-label="TUN Stack" value={String(tun.stack)} options={['mixed', 'system', 'gvisor']}
+                onChange={val => edit('TUN stack updated', s => setYamlValue(s, ['tun', 'stack'], val))} />
+            </div>
+            <label className="field">MTU
+              <input key={String(tun.mtu)} type="number" min={576} max={65535} defaultValue={String(tun.mtu ?? '')}
+                onBlur={e => { if (e.target.value && e.target.validity.valid) edit('MTU updated', s => setYamlValue(s, ['tun', 'mtu'], +e.target.value)) }} />
+            </label>
+          </div>
+        </section>
+
+        <section className="card-clean" aria-label="Fake-IP Filter">
+          <div className="row">
+            <strong>Fake-IP Filter Exclusions</strong>
+            <button type="button" className="btn-subtle tiny-btn end" onClick={() => setModal({ lab: 0 })}>Why?</button>
+            {fakeIpLine && <button type="button" className="line-btn" onClick={() => inspectLine(fakeIpLine, 'yaml')}>L{fakeIpLine}</button>}
+          </div>
+          <p className="muted">{catalog.dns['fake-ip-filter'][lang]}</p>
+          <div className="row">
+            {Object.entries(filters).map(([name, group]) => {
+              const active = group.every(v => filter.includes(v))
+              return <button key={name} type="button" className={'btn-subtle' + (active ? ' is-active' : '')}
+                aria-pressed={active} onClick={() => edit('Fake-IP filter updated', s =>
+                  setYamlValue(s, ['dns', 'fake-ip-filter'], toggleSet(filter, group)))}>
+                <span className={'dot ' + (active ? 'sage' : 'faint')} />{name}
+              </button>
+            })}
+          </div>
+        </section>
+
+        <div className="hint-strip row">
+          <span className="muted">{t('Proxy group strategies live in Proxy Groups.', 'Стратегии выбора узлов находятся в Proxy Groups.')}</span>
+          <button type="button" className="btn-subtle end" onClick={() => setSection('groups')}>Open Proxy Groups →</button>
+        </div>
+      </div>
+    </div>
   </div>
 }
